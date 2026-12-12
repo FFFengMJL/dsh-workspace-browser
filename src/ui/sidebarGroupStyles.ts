@@ -1,13 +1,28 @@
 export const sidebarGroupStyles = `
 .wb-sidebar-sessions-head { flex-wrap: wrap; }
-.wb-shortcut-tools { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; }
-.wb-shortcut-tools button, .wb-sidebar-sessions-head .wb-shortcut-button {
+.wb-shortcut-anchor { display: flex; flex: none; }
+.wb-sidebar-sessions-head .wb-shortcut-button {
   display: inline-flex; align-items: center; justify-content: center;
   font: inherit; font-size: 12px; background: transparent; color: inherit;
   cursor: pointer; border: none; padding: 4px; border-radius: 5px; min-height: 24px;
 }
-.wb-shortcut-tools button:hover, .wb-shortcut-button:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
-.wb-shortcut-tools button:disabled { opacity: .5; cursor: default; }
+.wb-sidebar-sessions-head .wb-shortcut-button:is(:hover, [aria-expanded=true]) { background: color-mix(in srgb, currentColor 12%, transparent); }
+.wb-shortcut-menu {
+  position: fixed; inset: auto; margin: 0; z-index: 1000;
+  width: min(196px, calc(100vw - 12px)); box-sizing: border-box; padding: 5px;
+  overflow-y: auto; overscroll-behavior: contain; color: CanvasText; background: Canvas;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 11px; box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
+}
+.wb-shortcut-menu [role=separator] { margin: 4px 6px; height: 1px; background: color-mix(in srgb, currentColor 12%, transparent); }
+.wb-shortcut-menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px;
+  padding: 6px 10px; border: none; border-radius: 7px; font: inherit; font-size: 13px;
+  color: inherit; background: transparent; cursor: pointer; text-align: left;
+}
+.wb-shortcut-menu button:is(:hover,:focus-visible):enabled { background: color-mix(in srgb, currentColor 10%, transparent); outline-offset: -2px; }
+.wb-shortcut-menu button:disabled { opacity: .45; cursor: not-allowed; }
+.wb-shortcut-menu svg { flex: none; opacity: .8; }
 .wb-sidebar-group-toggle {
   display: flex;
   align-items: center;

@@ -33,8 +33,9 @@ export interface WorkspaceCardProps {
   onStartSession(): void
 }
 
-function CardMenu({ label, disabled, children }: {
+export function CardMenu({ label, disabled, children, floating = false }: {
   label: string
+  floating?: boolean
   disabled?: boolean
   children: (run: (action: () => void) => void) => React.ReactNode
 }): React.JSX.Element {
@@ -61,9 +62,20 @@ function CardMenu({ label, disabled, children }: {
     const trigger = moreRef.current
     if (!menuOpen || !trigger || !menu) return
     if (disabled) { setMenuOpen(false); return }
+    // The sidebar scrolls and clips its children. A manual popover stays in
+    // the document's top layer while React owns dismissal and focus.
+    if (floating && typeof menu.showPopover === 'function' && !menu.matches(':popover-open')) menu.showPopover()
     // Keep the popup inside the host's scrollport, not just the window.
     const place = () => {
       const anchor = trigger.getBoundingClientRect()
+      if (floating) {
+        const below = window.innerHeight - anchor.bottom - 12
+        const above = anchor.top - 12
+        menu.style.maxHeight = `${Math.max(0, below, above)}px`
+        menu.style.left = `${Math.max(6, Math.min(anchor.right, window.innerWidth - 6) - menu.offsetWidth)}px`
+        menu.style.top = `${below >= menu.offsetHeight || below >= above ? anchor.bottom + 6 : anchor.top - 6 - menu.offsetHeight}px`
+        return
+      }
       let top = 0, bottom = window.innerHeight, left = 0, right = window.innerWidth
       for (let node = trigger.parentElement; node; node = node.parentElement) {
         const style = getComputedStyle(node)
@@ -91,7 +103,7 @@ function CardMenu({ label, disabled, children }: {
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }
-  }, [menuOpen, disabled])
+  }, [menuOpen, disabled, floating])
 
   /**
    * Close the menu, put focus back on the trigger, then run the action.
@@ -131,9 +143,9 @@ function CardMenu({ label, disabled, children }: {
     else items[index <= 0 ? items.length - 1 : index - 1].focus()
   }
 
-  return <div className="wb-menu-anchor">
-    <button ref={moreRef} className="wb-icon-button" type="button" disabled={disabled}
-      aria-haspopup="menu" aria-expanded={menuOpen} aria-label={`${label} 的更多操作`} title="更多操作"
+  return <div className={floating ? 'wb-shortcut-anchor' : 'wb-menu-anchor'}>
+    <button ref={moreRef} className={floating ? 'wb-shortcut-button' : 'wb-icon-button'} type="button" disabled={disabled}
+      aria-haspopup="menu" aria-expanded={menuOpen} aria-label={floating ? label : `${label} 的更多操作`} title={floating ? `更多操作：${label}` : '更多操作'}
       onKeyDown={event => {
         if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
         event.preventDefault()
@@ -142,7 +154,7 @@ function CardMenu({ label, disabled, children }: {
       }}
       onClick={() => { startAtEnd.current = false; setMenuOpen(open => !open) }}
     ><MoreIcon /></button>
-    {menuOpen && <div ref={menuRef} className="wb-menu" role="menu" aria-label={`${label} 的操作`} onKeyDown={handleMenuKeyDown}>
+    {menuOpen && <div ref={menuRef} className={floating ? 'wb-shortcut-menu' : 'wb-menu'} popover={floating ? 'manual' : undefined} role="menu" aria-label={floating ? label : `${label} 的操作`} onKeyDown={handleMenuKeyDown}>
       {children(run)}
     </div>}
   </div>

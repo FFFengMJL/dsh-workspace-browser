@@ -23,7 +23,8 @@ import {
   type BrowserPreferences,
 } from '../logic.js'
 import { PANEL_ID } from '../panel.js'
-import { ChevronDownIcon, CloseIcon, MoreIcon, PanelIcon, PlusIcon } from './icons.js'
+import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, CloseIcon, PanelIcon, PlusIcon, TrashIcon } from './icons.js'
+import { CardMenu } from './cards.js'
 import { groupKey, useCollapsedGroups } from './sidebarGroups.js'
 import { badgeFor } from './badges.js'
 import { sidebarGroupStyles } from './sidebarGroupStyles.js'
@@ -200,7 +201,6 @@ export function CompactSidebarEntry({
   const archived = useMemo(() => new Set(workspaceSnapshot.archivedSessionIds ?? []), [workspaceSnapshot.archivedSessionIds])
   const { preferences: { shortcutLimit } } = useBrowserPreferences()
   const visits = useVisitIds()
-  const [managing, setManaging] = useState(false)
   const selection = readSessionSelection(sessionIds, sessionsById)
   const currentSessionId = selection.known ? selection.currentSessionId : undefined
   const active = useMemo(() => openedIds.filter((id) => (
@@ -320,7 +320,7 @@ export function CompactSidebarEntry({
       element.removeEventListener('scroll', update)
       observer?.disconnect()
     }
-  }, [groups, wide, collapsed, managing])
+  }, [groups, wide, collapsed])
 
   // Wait for the shortcut and its group before consuming a selection change.
   // A status refresh or a manual collapse must not move the user's viewport.
@@ -437,15 +437,14 @@ export function CompactSidebarEntry({
         <span>已打开会话</span>
         <span>{visibleIds.length} 项</span>
         <button type="button" className="wb-shortcut-button" onClick={() => { openBrowser(); requestQuickSwitch() }}>快速切换</button>
-        <button type="button" className="wb-shortcut-button" aria-expanded={managing} aria-label="管理快捷入口"
-          onClick={() => setManaging(!managing)}><MoreIcon size={14} /></button>
+        <CardMenu label="管理快捷入口" floating>{run => <>
+          <button type="button" role="menuitem" onClick={() => run(() => fold(groups.map(g => groupKey(g.workspaceId)), true))}><ArrowUpIcon />全部折叠</button>
+          <button type="button" role="menuitem" onClick={() => run(() => fold(groups.map(g => groupKey(g.workspaceId)), false))}><ArrowDownIcon />全部展开</button>
+          <div role="separator" />
+          <button type="button" role="menuitem" disabled={!others.length} onClick={() => run(() => clear(others, '移除当前会话以外的全部未归档快捷入口，含限额隐藏项'))}><CloseIcon />移除其他快捷入口</button>
+          <button type="button" role="menuitem" disabled={!past.length} onClick={() => run(() => clear(past, '清理归档快捷记录，恢复归档后不再自动显示'))}><TrashIcon />清理归档快捷记录</button>
+        </>}</CardMenu>
       </div>
-      {managing && <div className="wb-shortcut-tools">
-        <button type="button" onClick={() => fold(groups.map(g => groupKey(g.workspaceId)), true)}>全部折叠</button>
-        <button type="button" onClick={() => fold(groups.map(g => groupKey(g.workspaceId)), false)}>全部展开</button>
-        <button type="button" disabled={!others.length} onClick={() => clear(others, '移除当前会话以外的全部未归档快捷入口，含限额隐藏项')}>移除其他快捷入口</button>
-        <button type="button" disabled={!past.length} onClick={() => clear(past, '清理归档快捷记录，恢复归档后不再自动显示')}>清理归档快捷记录</button>
-      </div>}
       {groups.length === 0 && <p className="wb-sidebar-empty">进入会话后会显示在这里</p>}
       {groups.map((group) => {
         const groupLabel = group.title.trim() === '' ? '未命名工作区' : group.title
