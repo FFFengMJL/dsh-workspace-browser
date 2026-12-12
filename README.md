@@ -35,7 +35,7 @@ The plugin is not published to npm. Releases ship as prebuilt tarballs attached 
 ### From a release tarball (recommended)
 
 1. Open a **published** release and copy its `.tgz` asset URL, for example
-   `https://github.com/FFFengMJL/dsh-workspace-browser/releases/download/v0.5.1/dsh-workspace-browser-0.5.1.tgz`.
+   `https://github.com/FFFengMJL/dsh-workspace-browser/releases/download/v0.7.0/dsh-workspace-browser-0.7.0.tgz`.
    Draft releases expose no downloadable assets, so their URLs only resolve after publication.
 2. Install it into the profile that runs the Web UI:
 
@@ -55,8 +55,8 @@ Optional integrity check before installing:
 ```sh
 curl -fLO <tarball-url>
 curl -fLO <tarball-url>.sha256
-sha256sum -c dsh-workspace-browser-0.5.1.tgz.sha256
-dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.5.1.tgz"
+sha256sum -c dsh-workspace-browser-0.7.0.tgz.sha256
+dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.7.0.tgz"
 ```
 
 ### From a local checkout (development)
@@ -67,7 +67,7 @@ dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.5.1.tgz"
 
 ### Compatibility
 
-Version 0.5.1 targets DSH `0.3.0-rc.1` and admits `>=0.3.0-rc.1 <0.3.1-0`. It uses React 19 from the Host and the separate `uiSession.sessionStatus` service. For DSH `>=0.2.1-rc.5 <0.2.3-0`, use [v0.4.3](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.4.3). Admission does not imply testing of future releases. Automated tests are separate from live GUI verification. The `./client` export requires the DSH module loader.
+Version 0.7.0 targets DSH `0.3.0-rc.1` and admits `>=0.3.0-rc.1 <0.3.1-0`. It uses React 19 from the Host and the separate `uiSession.sessionStatus` service. For DSH `>=0.2.1-rc.5 <0.2.3-0`, use [v0.4.3](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.4.3). Admission does not imply testing of future releases. Automated tests are separate from live GUI verification. The `./client` export requires the DSH module loader.
 
 The client bundle includes `pinyin-pro` 3.29.5 (MIT) for full-pinyin and initials indexing; its copyright and license text are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
