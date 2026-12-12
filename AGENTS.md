@@ -5,6 +5,9 @@ commands, scope, and release procedures; [README.zh-CN.md](README.zh-CN.md)
 is its Chinese counterpart. Keep shared guidance portable; put machine-specific
 paths and profile details in an untracked `AGENTS.local.md`.
 
+Before planning multi-workspace changes, see the [Chinese roadmap](docs/roadmap.zh-CN.md)
+for shipped behavior, open UX questions, and regression scenarios.
+
 ## Client and Host boundaries
 
 - Keep Cordis registration and the runtime-context narrowing in
