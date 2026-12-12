@@ -24,7 +24,9 @@ import {
   type BrowserPreferences,
 } from '../logic.js'
 import { PANEL_ID } from '../panel.js'
-import { CloseIcon, PanelIcon, PlusIcon } from './icons.js'
+import { ChevronDownIcon, CloseIcon, PanelIcon, PlusIcon } from './icons.js'
+import { groupKey, useCollapsedGroups } from './sidebarGroups.js'
+import { sidebarGroupStyles } from './sidebarGroupStyles.js'
 import { requestAddWorkspace } from './intents.js'
 import {
   browserPreferenceStorage,
@@ -96,10 +98,7 @@ interface SessionOpenButtonProps {
   readonly label: string
   /** Visible row title. */
   readonly name: string
-  /** Button tooltip; archived rows explain why they open the panel instead. */
-  readonly tooltip: string
   readonly current: boolean
-  readonly archived: boolean
   readonly badge: SessionBadge
   /** Undefined for provisional rows, mirroring the native tree's blank-row rule. */
   readonly menuTarget?: SessionMenuTarget
@@ -135,9 +134,7 @@ function MenuSessionOpenButton({ menuTarget, useContextMenu, ...view }: MenuSess
 function SessionOpenButtonView({
   label,
   name,
-  tooltip,
   current,
-  archived,
   badge,
   onOpen,
   trigger,
@@ -147,8 +144,8 @@ function SessionOpenButtonView({
   return <button
     type="button"
     {...trigger}
-    className={`wb-sidebar-session-open${archived ? ' is-archived' : ''}`}
-    title={tooltip}
+    className="wb-sidebar-session-open"
+    title={name}
     aria-current={current ? 'page' : undefined}
     aria-label={label}
     onClick={onOpen}
@@ -197,8 +194,12 @@ export function CompactSidebarEntry({
   const items = workspaceSnapshot.items ?? []
   const sessionIds = sessionSnapshot.ids ?? []
   const sessionsById = sessionSnapshot.byId ?? {}
-  const groups = useMemo(() => groupOpenedSessions(openedIds, items), [openedIds, items])
   const archived = useMemo(() => new Set(workspaceSnapshot.archivedSessionIds ?? []), [workspaceSnapshot.archivedSessionIds])
+  const visibleIds = useMemo(() => openedIds.filter((id) => (
+    !archived.has(id) && sessionsById[id] && sessionsById[id].origin !== 'subagent'
+  )), [openedIds, archived, sessionsById])
+  const groups = useMemo(() => groupOpenedSessions(visibleIds, items), [visibleIds, items])
+  const { collapsed, fold } = useCollapsedGroups()
   const selection = readSessionSelection(sessionIds, sessionsById)
   const currentSessionId = selection.known ? selection.currentSessionId : undefined
   const sessionsRef = useRef<HTMLDivElement>(null)
@@ -297,7 +298,34 @@ export function CompactSidebarEntry({
       element.removeEventListener('scroll', update)
       observer?.disconnect()
     }
-  }, [groups, wide])
+  }, [groups, wide, collapsed])
+
+  // Wait for the shortcut and its group before consuming a selection change.
+  // A status refresh or a manual collapse must not move the user's viewport.
+  const located = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!selection.known) return
+    if (!wide || globalPanelActive || currentSessionId === undefined) {
+      located.current = undefined
+      return
+    }
+    if (located.current === currentSessionId || workspaceSnapshot.phase === 'pending') return
+    const group = groups.find(({ ids }) => ids.includes(currentSessionId))
+    if (!group) return
+    const key = groupKey(group.workspaceId)
+    if (collapsed.has(key)) {
+      fold(key, false)
+      return
+    }
+    const list = sessionsRef.current
+    const row = list?.querySelector<HTMLElement>('.wb-sidebar-session.is-current')
+    if (!list || !row) return
+    located.current = currentSessionId
+    const bounds = list.getBoundingClientRect()
+    const rect = row.getBoundingClientRect()
+    if (rect.top < bounds.top) list.scrollTop += rect.top - bounds.top
+    else if (rect.bottom > bounds.bottom) list.scrollTop += rect.bottom - bounds.bottom
+  }, [selection.known, wide, globalPanelActive, currentSessionId, workspaceSnapshot.phase, groups, collapsed, fold])
 
   const openBrowser = () => {
     if (!wide) expandSidebar?.()
@@ -318,10 +346,6 @@ export function CompactSidebarEntry({
 
   const openSessionById = (id: string) => {
     try {
-      if (archived.has(id)) {
-        layout.selectPanel(PANEL_ID)
-        return
-      }
       openSession(id)
     } catch (error) {
       console.warn('dsh-workspace-browser: 无法打开会话。', error)
@@ -362,6 +386,7 @@ export function CompactSidebarEntry({
 
   return <section ref={entryRef} className="wb-sidebar-entry" aria-label="工作区浏览器入口">
     <style>{sidebarStyles}</style>
+    <style>{sidebarGroupStyles}</style>
     <div className="wb-sidebar-entry-head">
       <span className="wb-sidebar-entry-title">工作区</span>
       <span className="wb-sidebar-entry-head-end">
@@ -388,15 +413,30 @@ export function CompactSidebarEntry({
       <div ref={sessionsRef} className="wb-sidebar-sessions" aria-label="已打开会话">
         <div className="wb-sidebar-sessions-head">
         <span>已打开会话</span>
-        <span>{openedIds.length} 项</span>
+        <span>{visibleIds.length} 项</span>
       </div>
       {groups.length === 0 && <p className="wb-sidebar-empty">进入会话后会显示在这里</p>}
       {groups.map((group) => {
         const groupLabel = group.title.trim() === '' ? '未命名工作区' : group.title
         const workspaceId = group.workspaceId
-        return <section className="wb-sidebar-group" key={workspaceId === undefined ? 'unowned' : `workspace:${workspaceId}`}>
+        const key = groupKey(workspaceId)
+        const folded = collapsed.has(key)
+        return <section className="wb-sidebar-group" key={key}>
           <div className="wb-sidebar-group-head">
-            <h3 className="wb-sidebar-group-title" title={group.path ?? groupLabel}>{groupLabel}</h3>
+            <h3 className="wb-sidebar-group-title" title={group.path ?? groupLabel}>
+              <button className="wb-sidebar-group-toggle" type="button" aria-expanded={!folded}
+                aria-label={`${groupLabel}，${group.ids.length} 项`} onClick={() => fold(key, !folded)}>
+                <ChevronDownIcon size={12} />
+                <span className="wb-group-label">{groupLabel}</span>
+                <span className="wb-group-count">{group.ids.length}</span>
+              </button>
+            </h3>
+            <button className="wb-sidebar-action wb-group-clear" type="button"
+              aria-label={`移除「${groupLabel}」的 ${group.ids.length} 个快捷入口`}
+              title="仅移除此组快捷入口，不会关闭或删除会话"
+              onClick={() => openedSessions.removeMany(group.ids)}>
+              <CloseIcon size={14} />
+            </button>
             {workspaceId !== undefined && <button
               type="button"
               className="wb-sidebar-action wb-sidebar-group-add"
@@ -407,11 +447,9 @@ export function CompactSidebarEntry({
               <PlusIcon size={14} />
             </button>}
           </div>
-          {group.ids.map((id) => {
+          {!folded && group.ids.map((id) => {
             const session = sessionsById[id]
             if (!session) return null
-            if (session.origin === 'subagent') return null
-            const isArchived = archived.has(id)
             const isCurrent = isCurrentSidebarSession(id, currentSessionId, globalPanelActive)
             const status = statusSnapshot.get(id as Parameters<typeof statusSnapshot.get>[0])
             const childIds = sessionSnapshot.projectionsBySession?.[id]?.values?.subagentCatalog
@@ -423,11 +461,9 @@ export function CompactSidebarEntry({
             const rowTitle = sessionRowTitle(session)
             return <div className={`wb-sidebar-session${isCurrent ? ' is-current' : ''}`} key={id}>
               <SessionOpenButton
-                label={`${rowTitle}，${badge.label}${isArchived ? '，已归档' : ''}`}
+                label={`${rowTitle}，${badge.label}`}
                 name={rowTitle}
-                tooltip={isArchived ? '此会话已归档；请在工作区浏览器中筛选归档后恢复' : rowTitle}
                 current={isCurrent}
-                archived={isArchived}
                 badge={badge}
                 menuTarget={session.blank === true ? undefined : {
                   kind: 'session',

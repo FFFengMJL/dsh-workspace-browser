@@ -13,6 +13,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   filterSessionIds,
+  sessionBadgeState,
   getUngroupedSessionIds,
   groupWorkspacesByParent,
   indexWorkspaceOwners,
@@ -51,6 +52,7 @@ interface ViewState {
   workspaceId: string | null
   query: string
   scope: SearchScope
+  overview?: { query: string; scope: SearchScope; scrollY: number }
   /** Captured before leaving for a conversation, restored on return. */
   scrollY: number
 }
@@ -65,6 +67,16 @@ interface ViewState {
  */
 const navigationMemory: ViewState = { workspaceId: null, query: '', scope: 'all', scrollY: 0 }
 
+// The panel or an enclosing shell viewport may own the scrollbar.
+function panelScroller(root: HTMLElement): Element {
+  for (let node: HTMLElement | null = root; node; node = node.parentElement) {
+    if (node.scrollHeight <= node.clientHeight) continue
+    const style = getComputedStyle(node)
+    if (/^(auto|scroll|overlay)$/.test(style.overflowY || style.overflow)) return node
+  }
+  return document.scrollingElement ?? root
+}
+
 interface Notice {
   text: string
   /** Set after a successful fork so the notice can offer to open the child. */
@@ -78,12 +90,14 @@ function describeError(error: unknown): string {
 export function WorkspaceBrowser({
   workspaces: workspaceSource,
   sessions: sessionSource,
+  sessionStatus,
   uiWorkspace,
   workspaceController,
   renameSession,
 }: BrowserServices): React.JSX.Element {
   const workspaceSnapshot = useSource(workspaceSource)
   const sessionSnapshot = useSource(sessionSource)
+  const statuses = useSource(sessionStatus)
   const { preferences, update: updatePreferences } = useBrowserPreferences()
 
   const [view, setView] = useState<ViewState>(() => ({ ...navigationMemory }))
@@ -95,6 +109,7 @@ export function WorkspaceBrowser({
   const [renameValue, setRenameValue] = useState('')
   const [hiddenDialogOpen, setHiddenDialogOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [idleOpen, setIdleOpen] = useState(false)
   // Workspace registration mutations. Only one of the two dialogs is open at a
   // time, so they share one busy/error pair instead of four state slots.
   const [workspaceRenameTarget, setWorkspaceRenameTarget] = useState<string | null>(null)
@@ -114,6 +129,7 @@ export function WorkspaceBrowser({
   const addWorkspaceFlowRef = useRef(false)
   const chooseWorkspaceDirectoryRef = useRef<() => void>(() => {})
   const mountedRef = useRef(true)
+  const rootRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     mountedRef.current = true
@@ -143,10 +159,26 @@ export function WorkspaceBrowser({
   )
   const workspaceOwners = useMemo(() => indexWorkspaceOwners(workspaces), [workspaces])
 
+  const visibility = useMemo(() => ({
+    sessionsById, archivedIds, pinnedIds,
+    archivedFilter: preferences.archivedFilter,
+    showSubagents: preferences.showSubagents,
+    showBlankSessions: preferences.showBlankSessions,
+    selection: readSessionSelection(sessionIds, sessionsById),
+  }), [sessionsById, sessionIds, archivedIds, pinnedIds, preferences.archivedFilter,
+    preferences.showSubagents, preferences.showBlankSessions])
+
+  // Filter timestamps, not membership: keep the original workspace records.
+  const activityRows = useMemo(() => {
+    if (preferences.workspaceOrder !== 'recent') return sessionsById
+    const ids = filterSessionIds({ ...visibility, ids: Object.keys(sessionsById) })
+    return Object.fromEntries(ids.map(id => [id, sessionsById[id]]))
+  }, [preferences.workspaceOrder, visibility, sessionsById])
+
   // Registry order (drives manual reordering) and display order (pin first).
   const registryOrdered = useMemo(
-    () => sortWorkspaces(workspaces, sessionsById, preferences.workspaceOrder),
-    [workspaces, sessionsById, preferences.workspaceOrder],
+    () => sortWorkspaces(workspaces, activityRows, preferences.workspaceOrder),
+    [workspaces, activityRows, preferences.workspaceOrder],
   )
   const orderedWorkspaces = useMemo(
     () => prioritizePinnedWorkspaces(registryOrdered, pinnedWorkspaceIds),
@@ -168,29 +200,10 @@ export function WorkspaceBrowser({
   )
 
   const filterOptions = useMemo(() => ({
-    sessionsById,
-    archivedIds,
-    pinnedIds,
+    ...visibility,
     query: view.query,
-    archivedFilter: preferences.archivedFilter,
     order: preferences.sessionOrder,
-    showSubagents: preferences.showSubagents,
-    showBlankSessions: preferences.showBlankSessions,
-    // Keep the provisional session the user is actually sitting in, and drop
-    // the ones a previous visit left behind — same rule as the native tree.
-    // `showBlankSessions` above overrides this whole rule on purpose.
-    selection: readSessionSelection(sessionIds, sessionsById),
-  }), [
-    sessionsById,
-    sessionIds,
-    archivedIds,
-    pinnedIds,
-    view.query,
-    preferences.archivedFilter,
-    preferences.sessionOrder,
-    preferences.showSubagents,
-    preferences.showBlankSessions,
-  ])
+  }), [visibility, view.query, preferences.sessionOrder])
 
   /**
    * Shared row filter. `owners` is only passed where the query should also
@@ -198,6 +211,8 @@ export function WorkspaceBrowser({
    */
   const sessionRows = (ids: readonly string[], owners?: ReadonlyMap<string, WorkspaceRecord>): string[] =>
     filterSessionIds({ ...filterOptions, ids, owners })
+  const workspaceRows = (workspace: WorkspaceRecord) =>
+    filterSessionIds({ ...filterOptions, query: '', ids: workspace.sessionIds })
 
   const details = workspaces.find((workspace) => workspace.workspaceId === view.workspaceId)
   const detailRows = details ? sessionRows(details.sessionIds) : []
@@ -227,6 +242,18 @@ export function WorkspaceBrowser({
   /** Persist view state so an unmount/remount keeps the user's place. */
   const commitView = (patch: Partial<ViewState>) => {
     const next = { ...view, ...patch }
+    if (patch.workspaceId !== undefined && patch.workspaceId !== view.workspaceId) {
+      if (patch.workspaceId === null) {
+        Object.assign(next, view.overview ?? { query: '', scrollY: 0 }, { overview: undefined })
+      } else {
+        next.overview = view.overview ?? {
+          query: view.query, scope: view.scope,
+          scrollY: rootRef.current ? panelScroller(rootRef.current).scrollTop : 0,
+        }
+        next.query = ''
+        next.scrollY = 0
+      }
+    }
     Object.assign(navigationMemory, next)
     setView(next)
   }
@@ -245,11 +272,11 @@ export function WorkspaceBrowser({
     preferences.showBlankSessions,
   ])
 
-  // Restore the scroll position once per mount; later scrolling is user intent.
-  useEffect(() => {
-    const target = navigationMemory.scrollY
-    if (target > 0) requestAnimationFrame(() => window.scrollTo({ top: target, behavior: 'auto' }))
-  }, [])
+  // Wait for the catalog on remount; never jump on live metadata changes.
+  const loading = workspaceSnapshot?.phase === 'pending' || sessionSnapshot?.phase === 'pending'
+  React.useLayoutEffect(() => {
+    if (!loading && rootRef.current) panelScroller(rootRef.current).scrollTop = navigationMemory.scrollY
+  }, [view.workspaceId, loading])
 
   // The compact sidebar entry is a separate registration, so it asks through
   // the intent module. A request that arrives before this panel mounts is
@@ -261,7 +288,7 @@ export function WorkspaceBrowser({
   }, [])
 
   const rememberScroll = () => {
-    navigationMemory.scrollY = window.scrollY
+    if (rootRef.current) navigationMemory.scrollY = panelScroller(rootRef.current).scrollTop
   }
 
   const openSession = async (id: string) => {
@@ -557,10 +584,20 @@ export function WorkspaceBrowser({
 
   const renderWorkspaceCard = (workspace: WorkspaceRecord) => {
     const index = registryIndex.get(workspace.workspaceId) ?? -1
+    const rows = workspaceRows(workspace)
+    const activity = { pending: 0, running: 0, completed: 0 }
+    for (const id of rows) {
+      if (archivedIds.has(id)) continue
+      const status = statuses.get(id as Parameters<typeof statuses.get>[0])
+      const { kind } = sessionBadgeState(status, sessionsById[id].running)
+      if (kind === 'question' || kind === 'approval') activity.pending++
+      else if (kind === 'running' || kind === 'completed') activity[kind]++
+    }
     return <WorkspaceCard
       key={workspace.workspaceId}
       workspace={workspace}
-      sessionCount={sessionRows(workspace.sessionIds).length}
+      sessionCount={rows.length}
+      activity={activity}
       pinned={pinnedWorkspaceIds.has(workspace.workspaceId)}
       manualOrder={preferences.workspaceOrder === 'manual'}
       canMoveUp={index > 0}
@@ -587,6 +624,12 @@ export function WorkspaceBrowser({
     </div>
     : <div className="wb-grid">{list.map(renderWorkspaceCard)}</div>
 
+  // Never fold a pinned project, search hit, or an incompletely loaded catalog.
+  const idle = new Set(preferences.foldIdleWorkspaces && !details && !isSearching &&
+    preferences.archivedFilter === 'active' && sessionSnapshot.phase === 'ready' && workspaceSnapshot.phase === 'ready'
+    ? visibleWorkspaces.filter(w => !pinnedWorkspaceIds.has(w.workspaceId) && workspaceRows(w).length === 0)
+    : [])
+
   const content = workspaceSnapshot?.state === 'loading' && workspaces.length === 0
     ? <p className="wb-container wb-empty">正在加载工作区…</p>
     : details
@@ -601,17 +644,17 @@ export function WorkspaceBrowser({
           {renderSessionList(sessionHits)}
           {sessionHits.length === 0 && <p className="wb-empty">没有匹配的会话。</p>}
         </section>
-        : isSearching && view.scope === 'all'
+        : isSearching
           ? <div className="wb-container">
             <section className="wb-section">
               {heading('工作区', `${workspaceHits.length} 项`)}
               {/* `workspaceHits` is already query-filtered in this branch. */}
               <div className="wb-grid">{workspaceHits.map(renderWorkspaceCard)}</div>
             </section>
-            <section className="wb-section">
+            {view.scope === 'all' && <section className="wb-section">
               {heading('会话', `${sessionHits.length} 项`)}
               {renderSessionList(sessionHits)}
-            </section>
+            </section>}
           </div>
           : preferences.groupBy === 'flat' && view.scope !== 'workspaces'
             ? <section className="wb-container wb-section">
@@ -621,7 +664,14 @@ export function WorkspaceBrowser({
             : view.scope === 'workspaces' || (!isSearching && view.scope !== 'sessions')
               ? <section className="wb-container wb-section">
                 {heading('工作区', `${visibleWorkspaces.length} 项`)}
-                {renderWorkspaceList(visibleWorkspaces)}
+                {renderWorkspaceList(visibleWorkspaces.filter(w => !idle.has(w)))}
+                {idle.size > 0 && <details className="wb-idle" open={idleOpen}>
+                  <summary onClick={event => {
+                    event.preventDefault()
+                    setIdleOpen(open => !open)
+                  }}>暂无可见未归档会话（{idle.size}）</summary>
+                  {renderWorkspaceList([...idle])}
+                </details>}
                 {preferences.hiddenWorkspaceIds.length > 0 && <button
                   className="wb-secondary"
                   type="button"
@@ -629,7 +679,7 @@ export function WorkspaceBrowser({
                 >
                   管理隐藏的工作区（{hiddenSplit.hidden.length}）
                 </button>}
-                {ungroupedRows.length > 0 && <section className="wb-ungrouped">
+                {view.scope !== 'workspaces' && ungroupedRows.length > 0 && <section className="wb-ungrouped">
                   {heading('未分组', `${ungroupedRows.length} 个会话`)}
                   {renderSessionList(ungroupedRows)}
                 </section>}
@@ -649,11 +699,11 @@ export function WorkspaceBrowser({
   const filterCount = activeFilterLabels.length
 
   const resetFilters = () => {
-    commitView({ scope: 'all' })
+    if (!details) commitView({ scope: 'all' })
     updatePreferences({ archivedFilter: 'active', showSubagents: false, showBlankSessions: false })
   }
 
-  return <main className="wb-root">
+  return <main ref={rootRef} className="wb-root" data-compact={preferences.compactWorkspaces}>
     <style>{styles}</style>
 
     <header className="wb-container wb-header">
@@ -748,6 +798,14 @@ export function WorkspaceBrowser({
         </div>
         <div className="wb-settings-section">
           <h3>插件设置</h3>
+          <label className="wb-toggle">
+            <input type="checkbox" checked={preferences.compactWorkspaces}
+              onChange={event => updatePreferences({ compactWorkspaces: event.target.checked })} />紧凑工作区列表
+          </label>
+          <label className="wb-toggle">
+            <input type="checkbox" checked={preferences.foldIdleWorkspaces}
+              onChange={event => updatePreferences({ foldIdleWorkspaces: event.target.checked })} />收起暂无可见未归档会话的工作区
+          </label>
           <label className="wb-toggle" title="用紧凑入口替换 DSH 原生会话树；关闭后立即恢复原生树">
             <input
               type="checkbox"

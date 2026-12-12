@@ -285,6 +285,36 @@ export const styles: string = `
   padding: 0 var(--wb-card-padding) var(--wb-card-padding);
 }
 .wb-session-actions { flex-wrap: wrap; }
+.wb-workspace-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wb-workspace-summary strong { color: color-mix(in srgb, #e59822 65%, currentColor); }
+.wb-idle > summary { padding: 14px 0; cursor: pointer; font-size: 13px; }
+.wb-root[data-compact=true] .wb-grid {
+  container: wb-list / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.wb-root[data-compact=true] .wb-workspace { --wb-card-padding: 8px; border-radius: 9px; }
+@container wb-list (min-width: 440px) {
+  .wb-root .wb-workspace { flex-direction: row; align-items: center; }
+  .wb-root .wb-workspace-controls { margin: 0; padding: 6px; flex: none; }
+  .wb-root .wb-workspace-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(64px, 45%);
+    gap: 2px 12px;
+    align-items: center;
+    padding: 8px 12px;
+  }
+  .wb-workspace-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wb-workspace-path { grid-column: 1; }
+  .wb-workspace-summary { grid-column: 2; grid-row: 1 / 3; justify-content: flex-end; }
+}
 /* One row: pin, new session, more. The divider below the title keeps the
    card readable in a narrow grid cell. */
 .wb-workspace-controls {

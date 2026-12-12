@@ -289,6 +289,8 @@ describe('workspace/session browser logic', () => {
       showBlankSessions: true,
       simplifySidebar: false,
       enhanceWorkspacePicker: false,
+      compactWorkspaces: false,
+      foldIdleWorkspaces: false,
     })
     expect(parseBrowserPreferences('{broken')).toEqual(defaultBrowserPreferences())
     expect(parseBrowserPreferences('{"schemaVersion":2,"workspaceOrder":"recent"}')).toEqual(defaultBrowserPreferences())
@@ -324,6 +326,8 @@ describe('workspace/session browser logic', () => {
     const enabled = parseBrowserPreferences(JSON.stringify({ schemaVersion: 1, simplifySidebar: true, enhanceWorkspacePicker: true }))
     expect(enabled.simplifySidebar).toBe(true)
     expect(enabled.enhanceWorkspacePicker).toBe(true)
+    expect(parseBrowserPreferences('{"schemaVersion":1,"compactWorkspaces":true,"foldIdleWorkspaces":true}')).toMatchObject({ compactWorkspaces: true, foldIdleWorkspaces: true })
+    expect(parseBrowserPreferences('{"schemaVersion":1,"compactWorkspaces":"false","foldIdleWorkspaces":1}')).toMatchObject({ compactWorkspaces: false, foldIdleWorkspaces: false })
   })
 
   it('persists preferences under the documented key and tolerates unavailable storage', () => {

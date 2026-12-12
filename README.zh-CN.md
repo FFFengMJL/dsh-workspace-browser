@@ -32,7 +32,7 @@
 ### 从 Release 压缩包安装（推荐）
 
 1. 打开一个**已发布**的 Release，复制其 `.tgz` 附件地址，例如
-   `https://github.com/FFFengMJL/dsh-workspace-browser/releases/download/v0.5.0/dsh-workspace-browser-0.5.0.tgz`。
+   `https://github.com/FFFengMJL/dsh-workspace-browser/releases/download/v0.5.1/dsh-workspace-browser-0.5.1.tgz`。
    草稿状态的 Release 不提供可下载附件，发布后该地址才会生效。
 2. 安装到运行 Web 界面的 profile：
 
@@ -52,8 +52,8 @@ DSH 支持用 npm 包名、git 地址或压缩包地址安装插件。本项目�
 ```sh
 curl -fLO <压缩包地址>
 curl -fLO <压缩包地址>.sha256
-sha256sum -c dsh-workspace-browser-0.5.0.tgz.sha256
-dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.5.0.tgz"
+sha256sum -c dsh-workspace-browser-0.5.1.tgz.sha256
+dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.5.1.tgz"
 ```
 
 ### 从本地源码安装（开发用）
@@ -64,7 +64,7 @@ dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.5.0.tgz"
 
 ### 兼容性
 
-0.5.0 针对 DSH `0.3.0-rc.1` 构建，允许加载范围为 `>=0.3.0-rc.1 <0.3.1-0`。插件使用宿主提供的 React 19 和独立的 `uiSession.sessionStatus` 服务。DSH `>=0.2.1-rc.5 <0.2.3-0` 用户请使用 [v0.4.3](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.4.3)。允许加载不代表已测试未来版本，自动检查也不等于真实 GUI 验证。`./client` 导出需要 DSH 模块加载器。
+0.5.1 针对 DSH `0.3.0-rc.1` 构建，允许加载范围为 `>=0.3.0-rc.1 <0.3.1-0`。插件使用宿主提供的 React 19 和独立的 `uiSession.sessionStatus` 服务。DSH `>=0.2.1-rc.5 <0.2.3-0` 用户请使用 [v0.4.3](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.4.3)。允许加载不代表已测试未来版本，自动检查也不等于真实 GUI 验证。`./client` 导出需要 DSH 模块加载器。
 
 客户端包内置 `pinyin-pro` 3.29.5（MIT）用于全拼与首字母索引；其版权与许可文本见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
@@ -77,7 +77,8 @@ dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.5.0.tgz"
 - 添加工作区使用与 DSH 原生目录流程相同的选择链：已安装的桌面桥接（`__DSH_DIRECTORY_PICKER__.pick()`）优先，否则调用公开的 `uiWorkspace.pickDirectory()`；选定路径再通过 `workspaces.create({ path })` 注册。选择器打开在运行 DSH 的主机桌面，不一定是远程浏览器所在电脑；是否可用取决于 Host 的目录选择后端与桌面环境；桥接返回既不是非空路径也不是 `null` 时按错误处理，不伪装成取消。取消不会产生变更。选择器拒绝时，插件在错误中保留原始原因，并立即发起一次 `uiWorkspace.listDirectory`，使仅支持应用内浏览的组合无需再点一次即可使用；重试、手动输入与浏览仍然可用，浏览失败单独展示，注册失败不会被误报为选择器失败。路径必须是主机上的现有目录，规范化、存在性、权限与重复路径复用都由 Host 决定；插件不创建目录、不扫描磁盘。物理删除／迁移会话、旧工作区归属修复仍不在插件范围内。
 - “简化原生会话树”通过较低优先级的 `sidebar.workspaces` 注册遮蔽整个原生工作区／会话浏览区域（标题、搜索、列表与其弹窗）。遮蔽期间原生搜索与“添加工作区”快捷键仍属于原生注册，可能找不到可见界面；需要这些能力或会话正文搜索时，在插件面板的设置中关闭该开关。这是可选的精简导航模式，不宣称完整替代原生树。
 - “增强原生工作区选择器”通过较低优先级的 `conversation.hero.workspace` 注册替换原生选择弹层，但保留原生触发按钮、页面与 `onPick` 的会话切换语义。替换注册不声明 `conversation.hero.workspace.directoryFlow` 子 slot：原生选择器已声明该子 slot，重复声明会被 slot 注册表拒绝；因此“添加工作区…”改走插件已有的公开目录服务（`uiWorkspace.pickDirectory()` / `listDirectory()` 与 `workspaces.create`），提供桌面桥接／Host 选择器、手动路径与应用内浏览；选择器拒绝时对话框会直接开始加载主机目录。拼音使用 `pinyin-pro` 的默认读音，不做多音字全组合、错别字纠正或路径转写；路径按原文子串匹配。搜索只读工作区目录元数据，不扫描磁盘或读取会话正文。
-- 简化入口不会用最近历史补齐快捷列表，也没有五项上限；只记录从安装后实际进入的会话，首次升级时最多种入一个可靠的当前会话。当前行通过高亮表达，不显示“当前”标签；前置状态图标读取 DSH 公开统一 UI 状态：等待交互、运行、未读轮次完成、空闲。完成提示遵循 DSH 的 `completionUnread`（进程内观察到的提醒），不是持久的“未读”状态；缺少状态信息时只回退到目录里的运行字段。委派子代理不展示；归档会话保留快捷记录但不能直接打开对话，点击会进入工作区浏览器筛选并恢复，该行的共享菜单仍可恢复或复制 ID。
+- 简化侧栏只记录实际进入的会话，不补齐历史。分组可折叠并记忆，切换会话时自动展开并定位。按组移除只清理本地可见快捷入口，不操作会话。子代理和归档会话不展示；在面板恢复归档后，保留的入口重新出现。
+- 在“筛选与设置”中可启用紧凑工作区列表、收起暂无可见未归档会话的项目。置顶项目、搜索结果及包含归档的视图不收起。项目统计按待处理、运行中、刚完成的优先级展示非归档会话；完成提示是宿主进程内的 `completionUnread`，不是持久未读记录。进入详情时独立搜索，返回恢复总览查询和滚动位置。
 
 工作区置顶和隐藏是插件自己的浏览器偏好；它们不改变原生工作区顺序、注册或会话归属。卸载插件不会清除此插件的浏览器偏好键。会话置顶、归档，以及工作区手动顺序、重命名与删除则通过 DSH 原生公开服务写入。
 

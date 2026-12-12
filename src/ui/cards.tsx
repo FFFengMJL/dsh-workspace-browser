@@ -17,6 +17,7 @@ export interface WorkspaceCardProps {
   workspace: WorkspaceRecord
   /** Sessions currently visible under the active filters (not the raw total). */
   sessionCount: number
+  activity: { pending: number; running: number; completed: number }
   pinned: boolean
   /** Up/down reordering is only meaningful in registry (manual) order. */
   manualOrder: boolean
@@ -43,6 +44,7 @@ export interface WorkspaceCardProps {
 export function WorkspaceCard({
   workspace,
   sessionCount,
+  activity,
   pinned,
   manualOrder,
   canMoveUp,
@@ -125,7 +127,12 @@ export function WorkspaceCard({
     <button className="wb-workspace-open" type="button" onClick={onOpen} title={workspace.title}>
       <span className="wb-workspace-title">{workspace.title}</span>
       <span className="wb-workspace-path" title={workspace.path}>{workspace.path}</span>
-      <span className="wb-workspace-count">{sessionCount} 个会话</span>
+      <span className="wb-workspace-summary">
+        <span className="wb-workspace-count">{sessionCount} 个会话</span>
+        {activity.pending > 0 && <strong>{activity.pending} 待处理</strong>}
+        {activity.running > 0 && <span>{activity.running} 运行中</span>}
+        {activity.completed > 0 && <span>{activity.completed} 刚完成</span>}
+      </span>
     </button>
     <div className="wb-workspace-controls">
       <button

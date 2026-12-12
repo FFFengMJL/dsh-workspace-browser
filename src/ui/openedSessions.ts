@@ -16,6 +16,7 @@ export interface OpenedSessionStore {
   getSnapshot(): readonly string[]
   subscribe(listener: () => void): () => void
   remove(id: string): void
+  removeMany(ids: readonly string[]): void
 }
 
 function getStorage(): Storage | undefined {
@@ -127,6 +128,10 @@ export function createOpenedSessionController(source: Source<SessionCatalogSnaps
       // Collection occurs only on a confirmed selection transition, so the
       // same currently selected id will not be re-added by catalog refreshes.
       update((latest) => removeOpenedSession(latest, id))
+    },
+    removeMany(groupIds) {
+      const removed = new Set(groupIds)
+      update((latest) => latest.filter((id) => !removed.has(id)))
     },
   }
 

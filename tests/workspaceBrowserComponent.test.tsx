@@ -35,6 +35,7 @@ const listing: DirectoryListingInfo = {
 }
 
 interface PanelOverrides {
+  readonly catalog?: Pick<BrowserServices, 'workspaces' | 'sessions' | 'sessionStatus'>
   readonly pickDirectory?: () => Promise<string | null>
   readonly listDirectory?: (path: string | undefined, signal: AbortSignal) => Promise<DirectoryListingInfo>
   readonly create?: (path: string) => Promise<WorkspaceRecord>
@@ -50,6 +51,7 @@ function renderPanel(overrides: PanelOverrides = {}) {
     sessionIds: [],
   }))
   const services: BrowserServices = {
+    sessionStatus: source(new Map()),
     workspaces: source<WorkspaceCatalogSnapshot>({ items: [], phase: 'ready', state: 'idle' }),
     sessions: source<SessionCatalogSnapshot>({ ids: [], byId: {}, phase: 'ready' }),
     uiWorkspace: {
@@ -70,6 +72,7 @@ function renderPanel(overrides: PanelOverrides = {}) {
       delete: async () => {},
     },
     renameSession: async () => {},
+    ...overrides.catalog,
   }
   render(<WorkspaceBrowser {...services} />)
   return { pickDirectory, listDirectory, create }
@@ -77,6 +80,42 @@ function renderPanel(overrides: PanelOverrides = {}) {
 
 const addWorkspaceButton = (): HTMLElement =>
   screen.getByRole('button', { name: /添加工作区/ })
+
+it('summarizes 28 active sessions across 24 workspaces and folds only idle, unpinned projects', () => {
+  const items = Array.from({ length: 24 }, (_, i) => ({
+    workspaceId: `w${i}`, title: `项目${i}`, path: `/work/${i}`, sessionIds: [] as string[],
+  }))
+  const ids = Array.from({ length: 40 }, (_, i) => `s${i}`)
+  const byId = Object.fromEntries(ids.map((id, i) => {
+    items[i < 8 ? 0 : i < 28 ? i - 7 : i - 16].sessionIds.push(id)
+    return [id, { id, displayTitle: `任务${i}`, updatedAt: i, running: i === 1 }]
+  }))
+  const statuses = new Map()
+  statuses.set('s0', { running: true, pendingInteraction: { kind: 'question' } })
+  statuses.set('s2', { completionUnread: true })
+  statuses.set('s39', { running: true })
+  renderPanel({ catalog: {
+    workspaces: source<WorkspaceCatalogSnapshot>({ items, archivedSessionIds: ids.slice(28), phase: 'ready' }),
+    sessions: source<SessionCatalogSnapshot>({ ids, byId, phase: 'ready' }),
+    sessionStatus: source(statuses),
+  } })
+  expect(screen.getByText('8 个会话')).toBeTruthy()
+  for (const label of ['1 待处理', '1 运行中', '1 刚完成']) expect(screen.getByText(label)).toBeTruthy()
+  fireEvent.click(screen.getByText('筛选与设置'))
+  fireEvent.click(screen.getByLabelText('紧凑工作区列表'))
+  fireEvent.click(screen.getByLabelText('收起暂无可见未归档会话的工作区'))
+  expect(screen.getByRole('main').dataset.compact).toBe('true')
+  const idle = screen.getByText('暂无可见未归档会话（3）').closest('details')!
+  expect(idle.open).toBe(false)
+  fireEvent.click(idle.querySelector('summary')!)
+  fireEvent.click(screen.getByTitle('项目21'))
+  fireEvent.click(screen.getByText('← 所有工作区'))
+  expect(screen.getByText('项目21').closest('details')?.open).toBe(true)
+  fireEvent.click(screen.getByText('项目21').closest('article')!.querySelector('button[title="置顶"]')!)
+  expect(screen.getByText('暂无可见未归档会话（2）')).toBeTruthy()
+  expect(screen.getByText('项目21').closest('details')).toBeNull()
+  localStorage.clear()
+})
 
 describe('panel add workspace flow', () => {
   it('opens the add dialog already browsing after the chooser refuses', async () => {

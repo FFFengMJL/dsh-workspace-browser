@@ -98,6 +98,8 @@ export interface BrowserPreferences {
    * native menu until the user explicitly opts in; turning it off restores it.
    */
   enhanceWorkspacePicker: boolean
+  compactWorkspaces: boolean
+  foldIdleWorkspaces: boolean
 }
 
 /**
@@ -117,6 +119,8 @@ export function defaultBrowserPreferences(): BrowserPreferences {
     showBlankSessions: false,
     simplifySidebar: false,
     enhanceWorkspacePicker: false,
+    compactWorkspaces: false,
+    foldIdleWorkspaces: false,
   }
 }
 
@@ -158,6 +162,8 @@ export function parseBrowserPreferences(raw: string | null): BrowserPreferences 
       // Missing on payloads written before this field existed: keep the
       // native picker, which is also the fresh-install default.
       enhanceWorkspacePicker: record.enhanceWorkspacePicker === true,
+      compactWorkspaces: record.compactWorkspaces === true,
+      foldIdleWorkspaces: record.foldIdleWorkspaces === true,
     }
   } catch {
     return defaults

@@ -135,6 +135,7 @@ jobs:
           asset=$(basename "${tarballs[0]}")
           sum=$(basename "${checksums[0]}")
           url="https://github.com/${REPO}/releases/download/${TAG}/${asset}"
+          dsh_range=$(tar -xOzf "${tarballs[0]}" package/package.json | jq -er '.engines.dsh')
 
           # Install notes are generated from this run, so the URL cannot drift
           # from the tag or the artifact name. This body is written into a draft:
@@ -161,7 +162,7 @@ jobs:
             echo "sha256sum -c ${sum}"
             echo '```'
             echo
-            echo "Built and automatically checked against DSH 0.2.2-rc.3. Runtime admission: >=0.2.1-rc.5 <0.2.3-0; admission is not verification of future RCs. Historical compatibility records remain in the manifest. Live GUI checks are separate from automated checks. Not published to npm."
+            echo "DSH runtime requirement: \`${dsh_range}\`. Live GUI checks are separate from automated checks. Not published to npm."
           } > notes.md
 
           args=(--draft --title "${TAG}" --notes-file notes.md)

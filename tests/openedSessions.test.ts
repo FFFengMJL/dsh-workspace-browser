@@ -5,6 +5,21 @@ import type { HostSessionRow, SessionCatalogSnapshot, Source } from '../src/ui/r
 
 const originalWindow = (globalThis as { window?: unknown }).window
 
+it('removes multiple shortcuts atomically without re-adding the current session on refresh', () => {
+  const rows = { a: session('a'), b: session('b'), c: session('c') }
+  const harness = sourceHarness(snapshot('a', rows))
+  const controller = createOpenedSessionController(harness.source)
+  harness.set(snapshot('b', rows))
+  harness.set(snapshot('c', rows))
+  let changes = 0
+  controller.store.subscribe(() => changes++)
+  controller.store.removeMany(['a', 'c'])
+  harness.set(snapshot('c', rows))
+  expect(controller.store.getSnapshot()).toEqual(['b'])
+  expect(changes).toBe(1)
+  controller.dispose()
+})
+
 interface Harness {
   readonly source: Source<SessionCatalogSnapshot>
   set(snapshot: SessionCatalogSnapshot): void

@@ -369,6 +369,7 @@ export interface PluginRuntime {
 
 /** Props injected into {@link import('./WorkspaceBrowser.js').WorkspaceBrowser}. */
 export interface BrowserServices {
+  readonly sessionStatus: PluginRuntime['uiSession']['sessionStatus']
   readonly workspaces: Source<WorkspaceCatalogSnapshot>
   readonly sessions: Source<SessionCatalogSnapshot>
   readonly uiWorkspace: WorkspaceActions
@@ -388,6 +389,7 @@ export function createBrowserServices(runtime: PluginRuntime): BrowserServices {
   return {
     workspaces: runtime.workspaces.list,
     sessions: runtime.sessions.list,
+    sessionStatus: runtime.uiSession.sessionStatus,
     // Delegate instead of spreading: the Host service may expose prototype
     // methods, and the directory methods are adapted explicitly.
     uiWorkspace: {

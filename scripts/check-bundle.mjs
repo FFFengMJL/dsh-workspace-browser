@@ -203,6 +203,7 @@ disposePicker()
 const services = main.options.inject()
 assert.deepEqual(Object.keys(services).sort(), [
   'renameSession',
+  'sessionStatus',
   'sessions',
   'uiWorkspace',
   'workspaceController',

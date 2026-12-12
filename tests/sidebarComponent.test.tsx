@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { SessionRecord, WorkspaceRecord } from '../src/logic.js'
 import { CompactSidebarEntry, installSidebarEntry, type CompactSidebarEntryProps, type SectionScroller } from '../src/ui/sidebar.js'
+import { COLLAPSED_GROUPS_KEY } from '../src/ui/sidebarGroups.js'
 import { PANEL_ID } from '../src/panel.js'
 import { BROWSER_PREFERENCES_KEY, OPENED_SESSIONS_KEY } from '../src/logic.js'
 import type { PluginRuntime, SessionMenuTarget, Source, UseContextMenu } from '../src/ui/runtime.js'
@@ -35,7 +36,10 @@ const session: SessionRecord = {
   running: false,
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  localStorage.removeItem(COLLAPSED_GROUPS_KEY)
+})
 
 function renderSidebar(options: {
   items: readonly WorkspaceRecord[]
@@ -53,6 +57,7 @@ function renderSidebar(options: {
 }) {
   const startSession = options.startSession ?? vi.fn()
   const remove = options.remove ?? vi.fn()
+  const removeMany = vi.fn()
   const openSession = options.openSession ?? vi.fn()
   const selectPanel = options.selectPanel ?? vi.fn()
   const props = {
@@ -86,12 +91,13 @@ function renderSidebar(options: {
       getSnapshot: () => options.opened,
       subscribe: () => () => {},
       remove,
+      removeMany,
     },
     useContextMenu: options.useContextMenu,
     useSectionScroller: options.useSectionScroller,
   } as unknown as CompactSidebarEntryProps
-  render(<CompactSidebarEntry {...props} />)
-  return { startSession, remove, openSession, selectPanel }
+  const view = render(<CompactSidebarEntry {...props} />)
+  return { startSession, remove, removeMany, openSession, selectPanel, props, ...view }
 }
 
 /** Minimal stand-in for DSH's standard hook: records the captured target. */
@@ -188,23 +194,51 @@ describe('compact sidebar session menu', () => {
     expect(captured).toEqual([{ kind: 'session', value: { sessionId: 's1', displayTitle: 'Session' } }])
   })
 
-  it('keeps an archived row focusable so its menu can restore or copy it', () => {
-    const { useContextMenu, captured } = fakeMenu()
-    const { openSession, selectPanel } = renderSidebar({
-      items: [workspace],
-      opened: ['s1'],
-      archived: ['s1'],
-      useContextMenu,
+  it('hides archived shortcuts and empty groups without forgetting them', () => {
+    const { props, rerender, remove } = renderSidebar({ items: [workspace], opened: ['s1'], archived: ['s1'] })
+    expect(screen.queryByText('Alpha')).toBeNull()
+    expect(screen.getByText('0 项')).toBeTruthy()
+    expect(remove).not.toHaveBeenCalled()
+    rerender(<CompactSidebarEntry {...props} workspaces={source({ items: [workspace], archivedSessionIds: [] })} />)
+    expect(screen.getByText('Session')).toBeTruthy()
+  })
+
+  it('persists folds and reveals a new selection once without scrolling on refresh', () => {
+    const options = { items: [workspace], opened: ['s1'] }
+    localStorage.setItem(COLLAPSED_GROUPS_KEY, 'not JSON')
+    const first = renderSidebar(options)
+    fireEvent.click(screen.getByText('Alpha'))
+    first.unmount()
+    const { props, rerender } = renderSidebar(options)
+    expect(screen.queryByText('Session')).toBeNull()
+    const list = screen.getByLabelText('已打开会话')
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this === list ? new DOMRect(0, 0, 120, 100) : new DOMRect(0, 130, 120, 30)
     })
-    const row = screen.getByRole('button', { name: 'Session，空闲，已归档' })
-    expect((row as HTMLButtonElement).disabled).toBe(false)
-    expect(row.getAttribute('title')).toContain('已归档')
-    fireEvent.contextMenu(row)
-    expect(captured).toHaveLength(1)
-    // Clicking the archived shortcut still routes to the panel, not the session.
-    fireEvent.click(row)
+    try {
+      const active = source({ ids: ['s1'], byId: { s1: { ...session, retainedBy: { mainView: 1 } } } })
+      rerender(<CompactSidebarEntry {...props} sessions={active} />)
+      expect(screen.getByText('Session')).toBeTruthy()
+      expect(list.scrollTop).toBe(60)
+      list.scrollTop = 0
+      rerender(<CompactSidebarEntry {...props} sessions={active} sessionStatus={source(new Map())} />)
+      expect(list.scrollTop).toBe(0)
+      fireEvent.click(screen.getByText('Alpha'))
+      expect(screen.queryByText('Session')).toBeNull()
+    } finally {
+      rect.mockRestore()
+    }
+  })
+
+  it('clears only the shortcuts of the chosen group', () => {
+    const { props, rerender, removeMany, openSession } = renderSidebar({
+      items: [{ ...workspace, sessionIds: ['s1', 's2'] }], opened: ['s1', 's2', 's3'],
+    })
+    const byId = Object.fromEntries(['s1', 's2', 's3'].map(id => [id, { ...session, id }]))
+    rerender(<CompactSidebarEntry {...props} sessions={source({ ids: Object.keys(byId), byId })} />)
+    fireEvent.click(screen.getByRole('button', { name: '移除「Alpha」的 2 个快捷入口' }))
+    expect(removeMany).toHaveBeenCalledWith(['s1', 's2'])
     expect(openSession).not.toHaveBeenCalled()
-    expect(selectPanel).toHaveBeenCalledTimes(1)
   })
 
   it('does not bind a menu to a provisional blank row', () => {
