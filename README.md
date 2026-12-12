@@ -1,32 +1,31 @@
 # DSH Workspace Browser
 
-A pure client-side DSH plugin that adds a full-width workspace-first browser. Open the sidebar entry to browse workspaces, inspect their sessions, and hand conversation navigation back to DSH.
+**[简体中文说明](README.zh-CN.md)** · [Install](#install) · [Latest release](https://github.com/FFFengMJL/dsh-workspace-browser/releases/latest)
 
-## AI implementation disclosure
+Browse all your DeepSeek Harness (DSH) projects in a full-width panel. Keep just the sessions you use in the sidebar, or leave the native tree untouched. The plugin runs on the client and has a Chinese interface.
 
-The bulk of this plugin's implementation, its refactors, and the related documentation were produced by an AI coding agent; the requirements and product direction came from a human. AI authorship is not a guarantee of quality, security, or compatibility — review the source, the tests, and the verified DSH version before relying on it.
+**中文简介**：把所有项目放进独立面板，左侧只留常用会话。输入项目名、路径或拼音即可快速切换，不必逐个展开会话树。[查看完整中文文档与安装步骤 →](README.zh-CN.md#安装)
 
-## Features
+## Choose a starting point
 
-- Workspace grid and detail view, with registry/name/recent-activity ordering and native workspace reordering.
-- Workspace cards keep only pin, new session, and a "more" control on the card (icon buttons, one line); hide, rename, move up/down, and delete live in an overflow menu with keyboard, Escape, and outside-click handling.
-- Session rows keep pin and a keyboard-accessible menu. Recently visited orders projects by session selection, not background activity. Visit history stores only session IDs in `dsh-workspace-browser.visits.v1`, independently of manual shortcuts. Restoring a tab does not promote an old selection over existing visits.
-- **Quick switch** (panel or compact sidebar) searches workspaces and unarchived sessions by title, pinyin, initials, path or combined keywords. Hidden projects are excluded. Use arrows and Enter to open a project or session, Esc to cancel. No global keyboard binding is installed.
-- In settings, keep manual shortcuts (default) or show the most recent 10, 15 or 20. Current, pinned, running and pending shortcuts may exceed the limit. This does not delete history. Sidebar cleanup affects shortcuts only; clearing archived shortcuts prevents automatic reappearance on restore.
-- Add workspace from the panel through the desktop shell's directory bridge when one is installed, otherwise DSH's native directory chooser; the selected existing host directory is registered through DSH's public workspace service. If the chooser refuses (for example because the Host is composed for in-app browsing), the add dialog opens with its Host directory listing already loading, and retry plus manual path entry remain available; repeat paths resolve to the existing workspace.
-- Optional "simplify native session tree": off by default; when on, a compact entry replaces DSH's native workspace/session area. Its "Opened sessions" list records sessions only when actually entered, groups them by current workspace, preserves manual-entry order, and persists locally; removing a shortcut never closes or deletes the session. Long lists scroll inside the entry with a persistent slim scrollbar and a bottom fade while more content is below. The entry measures the space left below the navigation and lets a scrolling list use it, so the list runs down to the account entry instead of stopping above a bottom action row; the add-workspace action is a "+" icon in the section header, and short lists stay compact. On DSH `0.2.2-rc.2`+ the entry also binds the shell's section scroller, so one wheel gesture moves the navigation away first and then continues into the list. Turn it off in the plugin panel's settings (or unload the plugin) to restore the native tree.
-- Right-clicking a session row in the compact tree, or pressing the menu key / Shift+F10 while it is focused, opens DSH's shared session menu for that row: copy session ID, rename, pin/unpin, fork, and archive/restore. The host owns these actions, so permissions, dialogs, and failure feedback stay native; the gesture captures that row without opening it.
-- Optional "enhance native workspace picker": off by default; when on, the menu opened by the existing workspace button on new/blank-session pages becomes a searchable list. Matching covers title and full-path substrings, toneless full pinyin, and pinyin initials (for example "广州项目" matches "广州", "guangzhou", or "gzxm"). The popover reuses the native menu's surface material, radius, row height, and icon color; the search field uses host theme tokens, and each workspace row shows its name and path on one line. Selection still calls the owner's `onPick`, so session ownership and draft handling stay native; turning it off or unloading the plugin restores the native menu.
-- Every real workspace group heading in the compact sidebar has a new-session button on its right. It shares one 24px hover/focus/touch-revealed action style with the per-session remove control, so both controls have the same hit area, radius, icon weight, and alignment. It calls the native `startSession(workspaceId)`; the unowned group has no button.
-- Metadata search across workspace names/paths and session titles/IDs, with all/workspace/session scopes. A compact toolbar keeps search and sorting visible and puts filters plus plugin settings behind one disclosure.
-- Workspace, parent-directory grouping, and flat-session views; ungrouped sessions are shown without scanning disk or changing ownership.
-- Delegated subagent sessions are hidden by default and can be shown with a toggle; the marker comes from the catalog's `origin` field, so ordinary forks stay visible.
-- Blank sessions (`blank`) follow the native session tree by default: only the one you have open is listed, labelled "New session / not started yet", and it leaves the list when you switch away. Nothing is deleted — switch on "Show blank sessions" to list every unsent draft and search it by metadata.
-- One consistent compact density. A legacy saved "comfortable" value is ignored without resetting other preferences.
-- Selective restore for hidden workspaces: search the list, restore individual entries, restore a checked subset, or restore everything.
-- Session manual/recent ordering, archive filters, native pin/rename/archive/restore, fork, copy ID, and new-session actions. Status-only actions (including archiving the currently selected session) keep the browser open; opening a session or starting a new one are explicit navigation actions.
-- Workspace rename and delete through DSH's public workspace service; deleting removes only the registration, keeps the folder and session logs, and returns those sessions to Ungrouped.
-- Responsive layout, visible keyboard focus, and no per-session history loading from the browser.
+| Goal | How to get there |
+| --- | --- |
+| See all projects | Open **工作区浏览器** in the sidebar. Pick a card to see its sessions. Going back restores the overview search and position. |
+| Jump to a conversation | Open **快速切换** (Quick switch) in the panel or compact sidebar. Type a project or session name, initials, or path. Use ↑/↓, Enter and Esc. No global shortcut is registered. |
+| Keep the sidebar short | Under **筛选与设置**, enable **简化原生会话树**. The compact sidebar groups visited sessions by workspace. Turn it off to restore the native tree. |
+| Find a project when starting a session | Enable **增强原生工作区选择器** for a searchable picker on the new or blank session page. This is independent of the sidebar. |
+
+For example, **星空笔记** matches `星空`, `xingkong` or `xkbj` in Quick switch and the enhanced picker. In Quick switch, `xkbj 导出` can find a session titled **导出图片** in that project. Hidden projects and archived sessions are excluded from Quick switch. The panel's regular search matches catalog names, paths, session titles and IDs, not conversation text.
+
+## Recommended settings for many projects
+
+Both native UI replacements are **off by default**. For a busy sidebar, try these settings:
+
+- **紧凑工作区列表**: use compact rows instead of cards. Optionally fold projects with no visible unarchived sessions. Pinned projects stay visible.
+- **最近访问**: order projects by session visits. Choose **最近活动** instead to follow background updates, or use name or manual order.
+- **侧栏快捷入口**: start with the most recent 10 shortcuts. Current, pinned, running and pending sessions can exceed this limit. Choose 15, 20 or manual (default, unlimited) at any time without losing history.
+
+Removing shortcuts never closes or deletes sessions. Archived shortcuts disappear and return on restore unless explicitly cleared. Use the session row's **…** menu to rename, fork, copy an ID, archive or restore. To organize the overview, group by parent folder, pin or hide projects, or switch to a flat session list.
 
 ## Install
 
@@ -89,6 +88,8 @@ Hidden workspace ids whose workspace is no longer registered are counted separat
 
 ## Development
 
+[Maintenance checklist (Chinese)](https://github.com/FFFengMJL/dsh-workspace-browser/blob/main/docs/roadmap.zh-CN.md)
+
 The build tools set the floor: Node.js 22.18+ (or 24.11+/26+ after the locked `tsdown` retired earlier minors) and pnpm 12.15.0, pinned through `packageManager`. The published plugin itself has no Node runtime requirement beyond what DSH needs.
 
 ```sh
@@ -144,6 +145,10 @@ The manifest carries the canonical `repository`, `homepage`, and `bugs` fields, 
 ## Safety and data
 
 The plugin subscribes to workspace/session catalog snapshots and the public session UI-status snapshot. Persisted state contains opaque workspace/session IDs and display/filter preferences only; it does not store conversation bodies, titles, or paths. The plugin does not scan project directories, read credentials or conversation history, add model tools, modify host source, or edit DSH-generated state. Uninstalling it does not delete or move DSH data.
+
+## AI implementation disclosure
+
+The bulk of this plugin's implementation, its refactors, and the related documentation were produced by an AI coding agent; the requirements and product direction came from a human. AI authorship is not a guarantee of quality, security, or compatibility — review the source, the tests, and the verified DSH version before relying on it.
 
 ## Contributing and support
 
