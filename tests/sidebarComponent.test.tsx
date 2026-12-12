@@ -13,6 +13,7 @@ import type { SessionRecord, WorkspaceRecord } from '../src/logic.js'
 import { CompactSidebarEntry, installSidebarEntry, type CompactSidebarEntryProps, type SectionScroller } from '../src/ui/sidebar.js'
 import { COLLAPSED_GROUPS_KEY } from '../src/ui/sidebarGroups.js'
 import { badgeFor } from '../src/ui/badges.js'
+import { VISITS_KEY } from '../src/ui/visits.js'
 import { PANEL_ID } from '../src/panel.js'
 import { BROWSER_PREFERENCES_KEY, OPENED_SESSIONS_KEY } from '../src/logic.js'
 import type { PluginRuntime, SessionMenuTarget, Source, UseContextMenu } from '../src/ui/runtime.js'
@@ -121,6 +122,42 @@ function fakeMenu(): { useContextMenu: UseContextMenu; captured: SessionMenuTarg
 }
 
 describe('compact sidebar group action', () => {
+  it('limits to recent visits plus protected rows and confirms local cleanup', () => {
+    const ids = Array.from({ length: 16 }, (_, i) => `s${i}`)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      localStorage.setItem(BROWSER_PREFERENCES_KEY, JSON.stringify({ schemaVersion: 1, shortcutLimit: 10 }))
+      localStorage.setItem(VISITS_KEY, JSON.stringify(['removed', ...ids.slice().reverse()]))
+      const { props, rerender, removeMany } = renderSidebar({ items: [], opened: ids })
+      const byId = Object.fromEntries(ids.map((id, i) => [id, {
+        ...session, id, title: id, displayTitle: id, running: i === 2, retainedBy: { mainView: Number(i === 1) },
+      }]))
+      const statuses = new Map()
+      statuses.set('s3', { pendingInteraction: { kind: 'question' } })
+      rerender(<CompactSidebarEntry {...props} sessionStatus={source(statuses)}
+        sessions={source({ ids, byId, phase: 'ready' })}
+        workspaces={source({ items: [], phase: 'ready', archivedSessionIds: ['s0'], pinnedSessionIds: ['s4'] })} />)
+      expect(screen.getByText('14 项')).toBeTruthy()
+      expect(screen.queryByText('s5')).toBeNull()
+      fireEvent.click(screen.getByLabelText('管理快捷入口'))
+      fireEvent.click(screen.getByText('全部折叠'))
+      expect(screen.queryByText('s15')).toBeNull()
+      fireEvent.click(screen.getByText('全部展开'))
+      expect(screen.getByText('s15')).toBeTruthy()
+      fireEvent.click(screen.getByText('移除其他快捷入口'))
+      expect(removeMany).not.toHaveBeenCalled()
+      confirm.mockReturnValue(true)
+      fireEvent.click(screen.getByText('移除其他快捷入口'))
+      expect(removeMany).toHaveBeenCalledWith(ids.slice(2))
+      fireEvent.click(screen.getByText('清理归档快捷记录'))
+      expect(removeMany).toHaveBeenLastCalledWith(['s0'])
+    } finally {
+      confirm.mockRestore()
+      localStorage.removeItem(VISITS_KEY)
+      localStorage.removeItem(BROWSER_PREFERENCES_KEY)
+    }
+  })
+
   it('merges queued sibling folds and applies remote changes without writing back', () => {
     renderSidebar({ items: [workspace], opened: ['s1'] })
     localStorage.setItem(COLLAPSED_GROUPS_KEY, '["workspace:w2"]')

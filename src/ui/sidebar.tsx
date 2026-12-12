@@ -23,12 +23,15 @@ import {
   type BrowserPreferences,
 } from '../logic.js'
 import { PANEL_ID } from '../panel.js'
-import { ChevronDownIcon, CloseIcon, PanelIcon, PlusIcon } from './icons.js'
+import { ChevronDownIcon, CloseIcon, MoreIcon, PanelIcon, PlusIcon } from './icons.js'
 import { groupKey, useCollapsedGroups } from './sidebarGroups.js'
 import { badgeFor } from './badges.js'
 import { sidebarGroupStyles } from './sidebarGroupStyles.js'
-import { requestAddWorkspace } from './intents.js'
+import { requestAddWorkspace, requestQuickSwitch } from './intents.js'
+import { retainedShortcuts } from './retention.js'
+import { useVisitIds } from './visits.js'
 import {
+  useBrowserPreferences,
   browserPreferenceStorage,
   subscribeBrowserPreferences,
   updateBrowserPreferences,
@@ -195,13 +198,32 @@ export function CompactSidebarEntry({
   const sessionIds = sessionSnapshot.ids ?? []
   const sessionsById = sessionSnapshot.byId ?? {}
   const archived = useMemo(() => new Set(workspaceSnapshot.archivedSessionIds ?? []), [workspaceSnapshot.archivedSessionIds])
-  const visibleIds = useMemo(() => openedIds.filter((id) => (
-    !archived.has(id) && sessionsById[id] && sessionsById[id].origin !== 'subagent'
-  )), [openedIds, archived, sessionsById])
-  const groups = useMemo(() => groupOpenedSessions(visibleIds, items), [visibleIds, items])
-  const { collapsed, fold } = useCollapsedGroups()
+  const { preferences: { shortcutLimit } } = useBrowserPreferences()
+  const visits = useVisitIds()
+  const [managing, setManaging] = useState(false)
   const selection = readSessionSelection(sessionIds, sessionsById)
   const currentSessionId = selection.known ? selection.currentSessionId : undefined
+  const active = useMemo(() => openedIds.filter((id) => (
+    !archived.has(id) && sessionsById[id] && sessionsById[id].origin !== 'subagent'
+  )), [openedIds, archived, sessionsById])
+  const ready = selection.known && sessionSnapshot.phase === 'ready' && workspaceSnapshot.phase === 'ready'
+  const visibleIds = useMemo(() => {
+    const pinned = new Set(workspaceSnapshot.pinnedSessionIds)
+    return retainedShortcuts(active, visits, ready ? shortcutLimit : 0, id => {
+      if (id === currentSessionId || pinned.has(id)) return true
+      const { kind } = badgeFor(id, sessionSnapshot, statusSnapshot)
+      return kind === 'running' || kind === 'approval' || kind === 'question'
+    })
+  }, [active, visits, ready, shortcutLimit, currentSessionId, workspaceSnapshot.pinnedSessionIds, sessionSnapshot, statusSnapshot])
+  const groups = useMemo(() => groupOpenedSessions(visibleIds, items), [visibleIds, items])
+  const { collapsed, fold } = useCollapsedGroups()
+  const others = ready && currentSessionId !== undefined ? active.filter(id => id !== currentSessionId) : []
+  const past = ready ? openedIds.filter(id => archived.has(id) && sessionsById[id]) : []
+  const clear = (ids: readonly string[], label: string) => {
+    if (ids.length && window.confirm(`${label}（${ids.length} 项）？仅移除本地快捷入口，不关闭或删除会话。`)) {
+      openedSessions.removeMany(ids)
+    }
+  }
   const sessionsRef = useRef<HTMLDivElement>(null)
   const entryRef = useRef<HTMLElement>(null)
   const [sessionsScroll, setSessionsScroll] = useState({ scrollable: false, atEnd: true })
@@ -298,7 +320,7 @@ export function CompactSidebarEntry({
       element.removeEventListener('scroll', update)
       observer?.disconnect()
     }
-  }, [groups, wide, collapsed])
+  }, [groups, wide, collapsed, managing])
 
   // Wait for the shortcut and its group before consuming a selection change.
   // A status refresh or a manual collapse must not move the user's viewport.
@@ -414,7 +436,16 @@ export function CompactSidebarEntry({
         <div className="wb-sidebar-sessions-head">
         <span>已打开会话</span>
         <span>{visibleIds.length} 项</span>
+        <button type="button" className="wb-shortcut-button" onClick={() => { openBrowser(); requestQuickSwitch() }}>快速切换</button>
+        <button type="button" className="wb-shortcut-button" aria-expanded={managing} aria-label="管理快捷入口"
+          onClick={() => setManaging(!managing)}><MoreIcon size={14} /></button>
       </div>
+      {managing && <div className="wb-shortcut-tools">
+        <button type="button" onClick={() => fold(groups.map(g => groupKey(g.workspaceId)), true)}>全部折叠</button>
+        <button type="button" onClick={() => fold(groups.map(g => groupKey(g.workspaceId)), false)}>全部展开</button>
+        <button type="button" disabled={!others.length} onClick={() => clear(others, '移除当前会话以外的全部未归档快捷入口，含限额隐藏项')}>移除其他快捷入口</button>
+        <button type="button" disabled={!past.length} onClick={() => clear(past, '清理归档快捷记录，恢复归档后不再自动显示')}>清理归档快捷记录</button>
+      </div>}
       {groups.length === 0 && <p className="wb-sidebar-empty">进入会话后会显示在这里</p>}
       {groups.map((group) => {
         const groupLabel = group.title.trim() === '' ? '未命名工作区' : group.title

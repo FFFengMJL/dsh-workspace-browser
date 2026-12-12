@@ -4,6 +4,7 @@ import { afterEach, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { WorkspaceBrowser } from '../src/ui/WorkspaceBrowser.js'
 import { VISITS_KEY } from '../src/ui/visits.js'
+import { requestQuickSwitch } from '../src/ui/intents.js'
 import type { BrowserServices } from '../src/ui/runtime.js'
 
 const source = <T,>(snapshot: T) => ({ getSnapshot: () => snapshot, subscribe: () => () => {} })
@@ -28,6 +29,20 @@ function panel() {
 
 const search = (value: string) => fireEvent.change(screen.getByLabelText('搜索工作区与会话'), { target: { value } })
 afterEach(() => { cleanup(); localStorage.clear() })
+
+it('accepts a sidebar switch request before mounting and excludes archived visits', () => {
+  localStorage.setItem(VISITS_KEY, JSON.stringify(['hidden', 'new']))
+  requestQuickSwitch()
+  panel()
+  const input = screen.getByLabelText('搜索工作区或会话')
+  fireEvent.change(input, { target: { value: '归档任务' } })
+  expect(screen.queryAllByRole('option').filter(node => node.closest('[role=listbox]'))).toHaveLength(0)
+  fireEvent.change(input, { target: { value: 'zfpt' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(screen.getByRole('heading', { name: '支付平台' })).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(screen.getByText('← 所有工作区'))
+})
 
 it('sorts by actual visits even when another project has newer activity', () => {
   localStorage.setItem(VISITS_KEY, JSON.stringify(['new', 'old']))

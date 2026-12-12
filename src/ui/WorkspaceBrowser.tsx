@@ -34,7 +34,8 @@ import {
 import { SessionRow, WorkspaceCard, type SessionAction } from './cards.js'
 import { AddWorkspaceDialog, ArchiveConfirmDialog, DeleteWorkspaceDialog, HiddenWorkspacesDialog, RenameDialog, WorkspaceRenameDialog } from './dialogs.js'
 import { ChevronDownIcon, SettingsIcon } from './icons.js'
-import { consumeAddWorkspaceIntent, onAddWorkspaceRequest } from './intents.js'
+import { consumeAddWorkspaceIntent, onAddWorkspaceRequest, onQuickSwitch } from './intents.js'
+import { QuickSwitch } from './QuickSwitch.js'
 import { updateBrowserPreferences, useBrowserPreferences } from './preferences.js'
 import { useVisitIds } from './visits.js'
 import { badgeFor } from './badges.js'
@@ -115,6 +116,8 @@ export function WorkspaceBrowser({
   const [renameValue, setRenameValue] = useState('')
   const [hiddenDialogOpen, setHiddenDialogOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [switching, setSwitching] = useState(false)
+  useEffect(() => onQuickSwitch(() => setSwitching(true)), [])
   const [idleOpen, setIdleOpen] = useState(view.idleOpen ?? false)
   // Workspace registration mutations. Only one of the two dialogs is open at a
   // time, so they share one busy/error pair instead of four state slots.
@@ -243,6 +246,13 @@ export function WorkspaceBrowser({
    * promises, while a detail search stays scoped to that workspace's sessions.
    */
   const sessionHits = sessionRows(sessionIds, workspaceOwners)
+  // Switching must never unarchive a session or expose a hidden project.
+  const switchRows = useMemo(() => switching ? filterSessionIds({
+    ...visibility, ids: sessionIds, archivedFilter: 'active',
+  }).filter(id => {
+    const owner = workspaceOwners.get(id)
+    return !owner || !hiddenWorkspaceIds.has(owner.workspaceId)
+  }).map(id => sessionsById[id]) : [], [switching, visibility, sessionIds, workspaceOwners, hiddenWorkspaceIds, sessionsById])
   const ungroupedRows = sessionRows(getUngroupedSessionIds(workspaces, sessionIds))
   const isSearching = Boolean(view.query.trim())
   /** Held in a local const so the notice handler narrows to a plain string. */
@@ -734,6 +744,16 @@ export function WorkspaceBrowser({
 
   return <main ref={rootRef} className="wb-root" data-compact={preferences.compactWorkspaces}>
     <style>{styles}</style>
+    {switching && <QuickSwitch workspaces={visibleWorkspaces} sessions={switchRows} visits={visits}
+      onClose={() => setSwitching(false)}
+      onWorkspace={workspaceId => {
+        setSwitching(false)
+        if (visibleWorkspaces.some(w => w.workspaceId === workspaceId)) commitView({ workspaceId, query: '', scrollY: 0 })
+      }}
+      onSession={id => {
+        setSwitching(false)
+        if (switchRows.some(row => row.id === id)) void openSession(id)
+      }} />}
 
     <header className="wb-container wb-header">
       <div className="wb-title-row">
@@ -743,6 +763,7 @@ export function WorkspaceBrowser({
           <h1>{details?.title ?? '工作区浏览器'}</h1>
           {details && <p className="wb-path" title={details.path}>{details.path}</p>}
         </div>
+        <button type="button" className="wb-secondary" onClick={() => setSwitching(true)}>快速切换</button>
         {details && <button className="wb-primary" type="button" onClick={() => startSession(details.workspaceId)}>＋ 新会话</button>}
         {!details && <button className="wb-primary" type="button" onClick={beginAddWorkspace}>＋ 添加工作区</button>}
       </div>
@@ -842,6 +863,16 @@ export function WorkspaceBrowser({
               onChange={(event) => updatePreferences({ simplifySidebar: event.target.checked })}
             />简化原生会话树
           </label>
+          <label>侧栏快捷入口
+            <select value={preferences.shortcutLimit} onChange={event => {
+              const n = Number(event.target.value)
+              updatePreferences({ shortcutLimit: n === 10 || n === 15 || n === 20 ? n : 0 })
+            }}>
+              <option value={0}>手动管理（不限）</option>
+              {[10, 15, 20].map(n => <option key={n} value={n}>最近 {n} 个</option>)}
+            </select>
+          </label>
+          <p className="wb-boundary">限制仅影响简化侧栏显示，额外保留当前、置顶、运行中和待处理的快捷入口。</p>
           <label className="wb-toggle" title="在原生新会话/空白会话的工作区选择器中加入关键词、全路径、全拼和首字母搜索；关闭后立即恢复原生菜单">
             <input
               type="checkbox"

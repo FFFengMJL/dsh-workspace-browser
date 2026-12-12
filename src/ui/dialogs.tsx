@@ -24,7 +24,7 @@ interface DialogProps {
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href]'
 
-function Dialog({ titleId, title, description, onClose, children, footer, wide = false }: DialogProps): React.JSX.Element {
+export function Dialog({ titleId, title, description, onClose, children, footer, wide = false }: DialogProps): React.JSX.Element {
   const dialogRef = useRef<HTMLElement>(null)
   // Keep the latest handler without re-running the focus effect: re-running it
   // on every parent render would steal focus back to the first control.

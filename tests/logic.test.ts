@@ -291,6 +291,7 @@ describe('workspace/session browser logic', () => {
       enhanceWorkspacePicker: false,
       compactWorkspaces: false,
       foldIdleWorkspaces: false,
+      shortcutLimit: 0,
     })
     expect(parseBrowserPreferences('{broken')).toEqual(defaultBrowserPreferences())
     expect(parseBrowserPreferences('{"schemaVersion":2,"workspaceOrder":"recent"}')).toEqual(defaultBrowserPreferences())
@@ -326,6 +327,10 @@ describe('workspace/session browser logic', () => {
     const enabled = parseBrowserPreferences(JSON.stringify({ schemaVersion: 1, simplifySidebar: true, enhanceWorkspacePicker: true }))
     expect(enabled.simplifySidebar).toBe(true)
     expect(enabled.enhanceWorkspacePicker).toBe(true)
+    for (const shortcutLimit of [0, 10, 15, 20, 1, '10', null]) {
+      expect(parseBrowserPreferences(JSON.stringify({ schemaVersion: 1, shortcutLimit })).shortcutLimit)
+        .toBe(typeof shortcutLimit === 'number' && [10, 15, 20].includes(shortcutLimit) ? shortcutLimit : 0)
+    }
     expect(parseBrowserPreferences('{"schemaVersion":1,"compactWorkspaces":true,"foldIdleWorkspaces":true}')).toMatchObject({ compactWorkspaces: true, foldIdleWorkspaces: true })
     expect(parseBrowserPreferences('{"schemaVersion":1,"compactWorkspaces":"false","foldIdleWorkspaces":1}')).toMatchObject({ compactWorkspaces: false, foldIdleWorkspaces: false })
   })

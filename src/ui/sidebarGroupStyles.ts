@@ -1,4 +1,13 @@
 export const sidebarGroupStyles = `
+.wb-sidebar-sessions-head { flex-wrap: wrap; }
+.wb-shortcut-tools { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; }
+.wb-shortcut-tools button, .wb-sidebar-sessions-head .wb-shortcut-button {
+  display: inline-flex; align-items: center; justify-content: center;
+  font: inherit; font-size: 12px; background: transparent; color: inherit;
+  cursor: pointer; border: none; padding: 4px; border-radius: 5px; min-height: 24px;
+}
+.wb-shortcut-tools button:hover, .wb-shortcut-button:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.wb-shortcut-tools button:disabled { opacity: .5; cursor: default; }
 .wb-sidebar-group-toggle {
   display: flex;
   align-items: center;

@@ -100,6 +100,7 @@ export interface BrowserPreferences {
   enhanceWorkspacePicker: boolean
   compactWorkspaces: boolean
   foldIdleWorkspaces: boolean
+  shortcutLimit: 0 | 10 | 15 | 20
 }
 
 /**
@@ -121,6 +122,7 @@ export function defaultBrowserPreferences(): BrowserPreferences {
     enhanceWorkspacePicker: false,
     compactWorkspaces: false,
     foldIdleWorkspaces: false,
+    shortcutLimit: 0,
   }
 }
 
@@ -164,6 +166,7 @@ export function parseBrowserPreferences(raw: string | null): BrowserPreferences 
       enhanceWorkspacePicker: record.enhanceWorkspacePicker === true,
       compactWorkspaces: record.compactWorkspaces === true,
       foldIdleWorkspaces: record.foldIdleWorkspaces === true,
+      shortcutLimit: record.shortcutLimit === 10 || record.shortcutLimit === 15 || record.shortcutLimit === 20 ? record.shortcutLimit : 0,
     }
   } catch {
     return defaults

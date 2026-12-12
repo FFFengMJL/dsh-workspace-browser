@@ -18,7 +18,7 @@ function readCollapsed(): Set<string> {
 
 export function useCollapsedGroups(): {
   collapsed: ReadonlySet<string>
-  fold: (key: string, value: boolean) => void
+  fold: (key: string | readonly string[], value: boolean) => void
 } {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const local = useRef<Set<string> | null>(null)
@@ -30,11 +30,13 @@ export function useCollapsedGroups(): {
     window.addEventListener('storage', refresh)
     return () => window.removeEventListener('storage', refresh)
   }, [])
-  const fold = useCallback((key: string, value: boolean) => {
+  const fold = useCallback((keys: string | readonly string[], value: boolean) => {
     // Rebase the single change on storage even if a sibling tab's event is still queued.
     const next = new Set(local.current ?? readCollapsed())
-    if (value) next.add(key)
-    else next.delete(key)
+    for (const key of typeof keys === 'string' ? [keys] : keys) {
+      if (value) next.add(key)
+      else next.delete(key)
+    }
     try {
       window.localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...next]))
       local.current = null
