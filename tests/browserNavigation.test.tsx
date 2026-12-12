@@ -4,7 +4,7 @@ import { afterEach, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { WorkspaceBrowser } from '../src/ui/WorkspaceBrowser.js'
 import { VISITS_KEY } from '../src/ui/visits.js'
-import { requestQuickSwitch } from '../src/ui/intents.js'
+import { requestWorkspace } from '../src/ui/intents.js'
 import type { BrowserServices } from '../src/ui/runtime.js'
 
 const source = <T,>(snapshot: T) => ({ getSnapshot: () => snapshot, subscribe: () => () => {} })
@@ -53,8 +53,8 @@ it.each([
   { phase: 'ready', state: 'error', message: '加载失败' },
 ] as const)('withholds recent sessions when workspace metadata is $state', ({ phase, state, message }) => {
   localStorage.setItem(VISITS_KEY, JSON.stringify(['hidden', 'new']))
-  requestQuickSwitch()
   panel({ phase, state })
+  fireEvent.click(screen.getByText('最近打开'))
   const list = screen.getByRole('listbox')
   expect(list.childElementCount).toBe(0)
   fireEvent.change(screen.getByLabelText('搜索工作区或会话'), { target: { value: '归档任务' } })
@@ -62,10 +62,18 @@ it.each([
   expect(screen.getByRole('dialog').textContent).toContain(message)
 })
 
-it('accepts a sidebar switch request before mounting and excludes archived visits', () => {
-  localStorage.setItem(VISITS_KEY, JSON.stringify(['hidden', 'new']))
-  requestQuickSwitch()
+it('opens the chosen workspace after mounting without reopening the switcher', () => {
+  requestWorkspace('b')
   panel()
+  expect(screen.getByRole('heading', { name: '支付平台' })).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(screen.getByText('← 所有工作区'))
+})
+
+it('excludes archived visits from the panel switcher', () => {
+  localStorage.setItem(VISITS_KEY, JSON.stringify(['hidden', 'new']))
+  panel()
+  fireEvent.click(screen.getByText('最近打开'))
   const input = screen.getByLabelText('搜索工作区或会话')
   fireEvent.change(input, { target: { value: '归档任务' } })
   expect(screen.queryAllByRole('option').filter(node => node.closest('[role=listbox]'))).toHaveLength(0)

@@ -1,4 +1,5 @@
 export const sidebarGroupStyles = `
+.wb-root.wb-recent-layer { position: fixed; inset: 0; margin: 0; padding: 0; width: 100%; height: 100%; border: none; background: transparent; z-index: 1200; }
 .wb-sidebar-sessions-head { container: wb-head / inline-size; gap: 5px; flex-wrap: wrap; }
 .wb-sidebar-sessions-head .wb-history { margin-inline-start: auto; gap: 4px; white-space: nowrap; }
 @container wb-head (max-width: 216px) { .wb-history span { display: none; } }

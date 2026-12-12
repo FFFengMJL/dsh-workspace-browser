@@ -15,6 +15,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
+  filterSessionIds,
   groupOpenedSessions,
   isCurrentSidebarSession,
   loadBrowserPreferences,
@@ -28,7 +29,8 @@ import { CardMenu } from './cards.js'
 import { groupKey, useCollapsedGroups } from './sidebarGroups.js'
 import { badgeFor } from './badges.js'
 import { sidebarGroupStyles } from './sidebarGroupStyles.js'
-import { requestAddWorkspace, requestQuickSwitch } from './intents.js'
+import { requestAddWorkspace, requestWorkspace } from './intents.js'
+import { QuickSwitch } from './QuickSwitch.js'
 import { retainedShortcuts } from './retention.js'
 import { useVisitIds } from './visits.js'
 import {
@@ -48,7 +50,7 @@ import {
   type UseContextMenu,
   type WorkspaceCatalogSnapshot,
 } from './runtime.js'
-import { sidebarStyles } from './styles.js'
+import { sidebarStyles, styles } from './styles.js'
 import { createOpenedSessionController, type OpenedSessionStore } from './openedSessions.js'
 
 /** Lowest live priority wins; the native occupant registers at the default 0. */
@@ -199,10 +201,31 @@ export function CompactSidebarEntry({
   const sessionIds = sessionSnapshot.ids ?? []
   const sessionsById = sessionSnapshot.byId ?? {}
   const archived = useMemo(() => new Set(workspaceSnapshot.archivedSessionIds ?? []), [workspaceSnapshot.archivedSessionIds])
-  const { preferences: { shortcutLimit } } = useBrowserPreferences()
+  const { preferences } = useBrowserPreferences()
+  const { shortcutLimit } = preferences
+  const [switching, setSwitching] = useState(false)
+  const overlay = useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    if (!wide) setSwitching(false)
+    const node = overlay.current
+    if (switching && node?.showPopover && !node.matches(':popover-open')) node.showPopover()
+  }, [switching, wide])
   const visits = useVisitIds()
   const selection = readSessionSelection(sessionIds, sessionsById)
   const currentSessionId = selection.known ? selection.currentSessionId : undefined
+  const switchStatus = workspaceSnapshot.state === 'error' ? '工作区加载失败，暂时无法切换会话'
+    : workspaceSnapshot.phase !== 'ready' || sessionSnapshot.phase !== 'ready' ? '正在加载工作区和会话…' : ''
+  const targets = useMemo(() => {
+    if (!switching || switchStatus) return { projects: [], rows: [] }
+    const hidden = new Set(preferences.hiddenWorkspaceIds)
+    const projects = items.filter(w => !hidden.has(w.workspaceId))
+    const excluded = new Set(items.filter(w => hidden.has(w.workspaceId)).flatMap(w => w.sessionIds))
+    const rows = filterSessionIds({ ids: sessionIds, sessionsById, archivedIds: archived,
+      pinnedIds: new Set(workspaceSnapshot.pinnedSessionIds), selection: readSessionSelection(sessionIds, sessionsById),
+      showBlankSessions: preferences.showBlankSessions, showSubagents: preferences.showSubagents,
+    }).filter(id => !excluded.has(id)).map(id => sessionsById[id])
+    return { projects, rows }
+  }, [switching, switchStatus, preferences, items, sessionIds, sessionsById, archived, workspaceSnapshot.pinnedSessionIds])
   const active = useMemo(() => openedIds.filter((id) => (
     !archived.has(id) && sessionsById[id] && sessionsById[id].origin !== 'subagent'
   )), [openedIds, archived, sessionsById])
@@ -353,11 +376,13 @@ export function CompactSidebarEntry({
     if (!wide) expandSidebar?.()
     try {
       layout.selectPanel(PANEL_ID)
+      return true
     } catch (error) {
       // The panel may be temporarily unregistered (for example during a
       // plugin reload); the compact mode can still be turned off from the
       // panel once it is available.
       console.warn('dsh-workspace-browser: 无法打开工作区浏览器。', error)
+      return false
     }
   }
 
@@ -409,6 +434,19 @@ export function CompactSidebarEntry({
   return <section ref={entryRef} className="wb-sidebar-entry" aria-label="工作区浏览器入口">
     <style>{sidebarStyles}</style>
     <style>{sidebarGroupStyles}</style>
+    {switching && <div ref={overlay} popover="manual" className="wb-root wb-recent-layer">
+      <style>{styles}</style>
+      <QuickSwitch workspaces={targets.projects} sessions={targets.rows} visits={visits} status={switchStatus}
+        onClose={() => setSwitching(false)}
+        onSession={id => {
+          setSwitching(false)
+          if (targets.rows.some(row => row.id === id) && (globalPanelActive || id !== currentSessionId)) openSessionById(id)
+        }}
+        onWorkspace={id => {
+          setSwitching(false)
+          if (targets.projects.some(w => w.workspaceId === id) && (panelInfo.activePanelId === PANEL_ID || openBrowser())) requestWorkspace(id)
+        }} />
+    </div>}
     <div className="wb-sidebar-entry-head">
       <span className="wb-sidebar-entry-title">工作区</span>
       <span className="wb-sidebar-entry-head-end">
@@ -437,7 +475,7 @@ export function CompactSidebarEntry({
         <span>已打开会话</span>
         <span>{visibleIds.length} 项</span>
         <button type="button" className="wb-shortcut-button wb-history" aria-label="最近打开" aria-haspopup="dialog"
-          title="查看最近打开的会话，或搜索工作区与会话" onClick={() => { openBrowser(); requestQuickSwitch() }}>
+          title="查看最近打开的会话，或搜索工作区与会话" onClick={() => setSwitching(true)}>
           <HistoryIcon size={15} /><span>最近打开</span>
         </button>
         <CardMenu label="管理快捷入口" floating>{run => <>

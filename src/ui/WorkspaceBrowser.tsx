@@ -34,7 +34,7 @@ import {
 import { SessionRow, WorkspaceCard, type SessionAction } from './cards.js'
 import { AddWorkspaceDialog, ArchiveConfirmDialog, DeleteWorkspaceDialog, HiddenWorkspacesDialog, RenameDialog, WorkspaceRenameDialog } from './dialogs.js'
 import { ChevronDownIcon, HistoryIcon, SettingsIcon } from './icons.js'
-import { consumeAddWorkspaceIntent, onAddWorkspaceRequest, onQuickSwitch } from './intents.js'
+import { consumeAddWorkspaceIntent, onAddWorkspaceRequest, onWorkspaceRequest } from './intents.js'
 import { QuickSwitch } from './QuickSwitch.js'
 import { updateBrowserPreferences, useBrowserPreferences } from './preferences.js'
 import { useVisitIds } from './visits.js'
@@ -117,7 +117,6 @@ export function WorkspaceBrowser({
   const [hiddenDialogOpen, setHiddenDialogOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
-  useEffect(() => onQuickSwitch(() => setSwitching(true)), [])
   const [idleOpen, setIdleOpen] = useState(view.idleOpen ?? false)
   // Workspace registration mutations. Only one of the two dialogs is open at a
   // time, so they share one busy/error pair instead of four state slots.
@@ -320,6 +319,9 @@ export function WorkspaceBrowser({
   // The compact sidebar entry is a separate registration, so it asks through
   // the intent module. A request that arrives before this panel mounts is
   // held there and consumed on mount; later ones arrive as an event.
+  useEffect(() => onWorkspaceRequest(workspaceId => {
+    commitView({ workspaceId, query: '', scrollY: 0 })
+  }), [view, visibleLimit, idleOpen])
   useEffect(() => {
     const open = () => chooseWorkspaceDirectoryRef.current()
     if (consumeAddWorkspaceIntent()) open()

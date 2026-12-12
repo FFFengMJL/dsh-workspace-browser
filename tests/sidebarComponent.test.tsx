@@ -102,6 +102,25 @@ function renderSidebar(options: {
   return { startSession, remove, removeMany, openSession, selectPanel, props, ...view }
 }
 
+it('opens recent sessions in place and only navigates after an explicit choice', () => {
+  const { selectPanel, openSession } = renderSidebar({ items: [workspace], opened: ['s1'] })
+  const trigger = screen.getByLabelText('最近打开')
+  trigger.focus()
+  fireEvent.click(trigger)
+  const input = screen.getByLabelText('搜索工作区或会话')
+  fireEvent.change(input, { target: { value: 'Session' } })
+  fireEvent.keyDown(input, { key: 'Escape' })
+  expect(document.activeElement).toBe(trigger)
+  expect(screen.queryByLabelText('搜索工作区或会话')).toBeNull()
+  expect(openSession).not.toHaveBeenCalled()
+  fireEvent.click(trigger)
+  const search = screen.getByLabelText('搜索工作区或会话')
+  fireEvent.change(search, { target: { value: 'Session' } })
+  fireEvent.keyDown(search, { key: 'Enter' })
+  expect(openSession).toHaveBeenCalledWith('s1')
+  expect(selectPanel).not.toHaveBeenCalled()
+})
+
 /** Minimal stand-in for DSH's standard hook: records the captured target. */
 function fakeMenu(): { useContextMenu: UseContextMenu; captured: SessionMenuTarget[] } {
   const captured: SessionMenuTarget[] = []

@@ -9,21 +9,23 @@
  */
 type IntentListener = () => void
 
-let pendingQuickSwitch = false
-const quickListeners = new Set<IntentListener>()
+let pendingWorkspace: string | undefined
+type WorkspaceListener = (id: string) => void
+const workspaceListeners = new Set<WorkspaceListener>()
 
-export function requestQuickSwitch(): void {
-  if (!quickListeners.size) pendingQuickSwitch = true
-  for (const listener of quickListeners) listener()
+export function requestWorkspace(id: string): void {
+  if (!workspaceListeners.size) pendingWorkspace = id
+  for (const listener of workspaceListeners) listener(id)
 }
 
-export function onQuickSwitch(listener: IntentListener): () => void {
-  quickListeners.add(listener)
-  if (pendingQuickSwitch) {
-    pendingQuickSwitch = false
-    listener()
+export function onWorkspaceRequest(listener: WorkspaceListener): () => void {
+  workspaceListeners.add(listener)
+  if (pendingWorkspace !== undefined) {
+    const id = pendingWorkspace
+    pendingWorkspace = undefined
+    listener(id)
   }
-  return () => { quickListeners.delete(listener) }
+  return () => { workspaceListeners.delete(listener) }
 }
 
 let pendingAddWorkspace = false
