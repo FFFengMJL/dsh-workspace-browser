@@ -13,7 +13,7 @@
  * and never inspect their contents.
  */
 import { useCallback, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SessionRecord, SessionSelection, WorkspaceRecord } from '../logic.js'
 import { PANEL_ID } from '../panel.js'
 
