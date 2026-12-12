@@ -13,7 +13,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   filterSessionIds,
-  sessionBadgeState,
   getUngroupedSessionIds,
   groupWorkspacesByParent,
   indexWorkspaceOwners,
@@ -37,6 +36,8 @@ import { AddWorkspaceDialog, ArchiveConfirmDialog, DeleteWorkspaceDialog, Hidden
 import { ChevronDownIcon, SettingsIcon } from './icons.js'
 import { consumeAddWorkspaceIntent, onAddWorkspaceRequest } from './intents.js'
 import { updateBrowserPreferences, useBrowserPreferences } from './preferences.js'
+import { useVisitIds } from './visits.js'
+import { badgeFor } from './badges.js'
 import { readSessionSelection, useSource, workspaceFailureMessage, chooserFallbackMessage, type BrowserServices, type HostSessionRow } from './runtime.js'
 import { styles } from './styles.js'
 
@@ -52,7 +53,11 @@ interface ViewState {
   workspaceId: string | null
   query: string
   scope: SearchScope
-  overview?: { query: string; scope: SearchScope; scrollY: number }
+  overview?: { query: string; scope: SearchScope; scrollY: number; anchor?: string; offset?: number }
+  anchor?: string
+  offset?: number
+  depth?: number
+  idleOpen?: boolean
   /** Captured before leaving for a conversation, restored on return. */
   scrollY: number
 }
@@ -102,14 +107,15 @@ export function WorkspaceBrowser({
 
   const [view, setView] = useState<ViewState>(() => ({ ...navigationMemory }))
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [visibleLimit, setVisibleLimit] = useState(SESSION_PAGE_SIZE)
+  const [visibleLimit, setVisibleLimit] = useState(view.depth ?? SESSION_PAGE_SIZE)
+  const visits = useVisitIds()
   const [notice, setNotice] = useState<Notice | null>(null)
   const [archiveTarget, setArchiveTarget] = useState<string | null>(null)
   const [renameTarget, setRenameTarget] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [hiddenDialogOpen, setHiddenDialogOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [idleOpen, setIdleOpen] = useState(false)
+  const [idleOpen, setIdleOpen] = useState(view.idleOpen ?? false)
   // Workspace registration mutations. Only one of the two dialogs is open at a
   // time, so they share one busy/error pair instead of four state slots.
   const [workspaceRenameTarget, setWorkspaceRenameTarget] = useState<string | null>(null)
@@ -176,10 +182,15 @@ export function WorkspaceBrowser({
   }, [preferences.workspaceOrder, visibility, sessionsById])
 
   // Registry order (drives manual reordering) and display order (pin first).
-  const registryOrdered = useMemo(
-    () => sortWorkspaces(workspaces, activityRows, preferences.workspaceOrder),
-    [workspaces, activityRows, preferences.workspaceOrder],
-  )
+  const registryOrdered = useMemo(() => {
+    if (preferences.workspaceOrder !== 'visited') return sortWorkspaces(workspaces, activityRows, preferences.workspaceOrder)
+    const ranks = new Map<string, number>()
+    visits.forEach((id, rank) => {
+      const owner = workspaceOwners.get(id)
+      if (owner && sessionsById[id] && !ranks.has(owner.workspaceId)) ranks.set(owner.workspaceId, rank)
+    })
+    return [...workspaces].sort((a, b) => (ranks.get(a.workspaceId) ?? visits.length) - (ranks.get(b.workspaceId) ?? visits.length))
+  }, [workspaces, activityRows, preferences.workspaceOrder, visits, workspaceOwners, sessionsById])
   const orderedWorkspaces = useMemo(
     () => prioritizePinnedWorkspaces(registryOrdered, pinnedWorkspaceIds),
     [registryOrdered, pinnedWorkspaceIds],
@@ -241,16 +252,20 @@ export function WorkspaceBrowser({
 
   /** Persist view state so an unmount/remount keeps the user's place. */
   const commitView = (patch: Partial<ViewState>) => {
-    const next = { ...view, ...patch }
+    const next = { ...view, ...patch, idleOpen }
     if (patch.workspaceId !== undefined && patch.workspaceId !== view.workspaceId) {
       if (patch.workspaceId === null) {
         Object.assign(next, view.overview ?? { query: '', scrollY: 0 }, { overview: undefined })
       } else {
+        const card = Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[data-wb-project]') ?? [])
+          .find(node => node.dataset.wbProject === patch.workspaceId)
         next.overview = view.overview ?? {
+          anchor: patch.workspaceId, offset: card?.getBoundingClientRect().top,
           query: view.query, scope: view.scope,
           scrollY: rootRef.current ? panelScroller(rootRef.current).scrollTop : 0,
         }
         next.query = ''
+        next.anchor = undefined
         next.scrollY = 0
       }
     }
@@ -259,7 +274,9 @@ export function WorkspaceBrowser({
   }
 
   // A changed filter set makes the previous "load more" depth meaningless.
+  const firstPage = useRef(true)
   useEffect(() => {
+    if (firstPage.current) { firstPage.current = false; return }
     setVisibleLimit(SESSION_PAGE_SIZE)
   }, [
     view.query,
@@ -275,7 +292,15 @@ export function WorkspaceBrowser({
   // Wait for the catalog on remount; never jump on live metadata changes.
   const loading = workspaceSnapshot?.phase === 'pending' || sessionSnapshot?.phase === 'pending'
   React.useLayoutEffect(() => {
-    if (!loading && rootRef.current) panelScroller(rootRef.current).scrollTop = navigationMemory.scrollY
+    if (loading || !rootRef.current) return
+    const scroller = panelScroller(rootRef.current)
+    scroller.scrollTop = navigationMemory.scrollY
+    const { anchor, offset } = navigationMemory
+    if (anchor !== undefined && offset !== undefined) {
+      const card = Array.from(rootRef.current.querySelectorAll<HTMLElement>('[data-wb-project]'))
+        .find(node => node.dataset.wbProject === anchor)
+      if (card) scroller.scrollTop += card.getBoundingClientRect().top - offset
+    }
   }, [view.workspaceId, loading])
 
   // The compact sidebar entry is a separate registration, so it asks through
@@ -288,6 +313,9 @@ export function WorkspaceBrowser({
   }, [])
 
   const rememberScroll = () => {
+    navigationMemory.depth = visibleLimit
+    navigationMemory.idleOpen = idleOpen
+    navigationMemory.anchor = undefined
     if (rootRef.current) navigationMemory.scrollY = panelScroller(rootRef.current).scrollTop
   }
 
@@ -563,6 +591,7 @@ export function WorkspaceBrowser({
         return <SessionRow
           key={id}
           session={session}
+          badge={badgeFor(id, sessionSnapshot, statuses)}
           archived={archivedIds.has(id)}
           pinned={pinnedIds.has(id)}
           busy={busyId === id}
@@ -585,11 +614,11 @@ export function WorkspaceBrowser({
   const renderWorkspaceCard = (workspace: WorkspaceRecord) => {
     const index = registryIndex.get(workspace.workspaceId) ?? -1
     const rows = workspaceRows(workspace)
+    const visible = new Set(rows)
     const activity = { pending: 0, running: 0, completed: 0 }
     for (const id of rows) {
       if (archivedIds.has(id)) continue
-      const status = statuses.get(id as Parameters<typeof statuses.get>[0])
-      const { kind } = sessionBadgeState(status, sessionsById[id].running)
+      const { kind } = badgeFor(id, sessionSnapshot, statuses, visible)
       if (kind === 'question' || kind === 'approval') activity.pending++
       else if (kind === 'running' || kind === 'completed') activity[kind]++
     }
@@ -736,7 +765,7 @@ export function WorkspaceBrowser({
         >
           {details
             ? <><option value="manual">手动顺序</option><option value="recent">最近活动</option></>
-            : <><option value="manual">手动顺序</option><option value="name">名称</option><option value="recent">最近活动</option></>}
+            : <><option value="manual">手动顺序</option><option value="name">名称</option><option value="recent">最近活动</option><option value="visited">最近访问</option></>}
         </select></label>
         <button
           className="wb-filter-toggle"

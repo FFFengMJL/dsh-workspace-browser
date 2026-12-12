@@ -19,13 +19,13 @@ import {
   isCurrentSidebarSession,
   loadBrowserPreferences,
   sectionAvailableHeight,
-  sessionBadgeState,
   sessionRowTitle,
   type BrowserPreferences,
 } from '../logic.js'
 import { PANEL_ID } from '../panel.js'
 import { ChevronDownIcon, CloseIcon, PanelIcon, PlusIcon } from './icons.js'
 import { groupKey, useCollapsedGroups } from './sidebarGroups.js'
+import { badgeFor } from './badges.js'
 import { sidebarGroupStyles } from './sidebarGroupStyles.js'
 import { requestAddWorkspace } from './intents.js'
 import {
@@ -81,7 +81,7 @@ export interface SidebarEntryOwnerProps {
   readonly useSectionScroller?: () => SectionScroller
 }
 
-type SessionBadge = ReturnType<typeof sessionBadgeState>
+type SessionBadge = ReturnType<typeof badgeFor>
 
 /** Shared no-op capability so the hook can be called unconditionally. */
 const EMPTY_SECTION_SCROLLER: SectionScroller = { bindScrollerRef: () => {} }
@@ -451,13 +451,7 @@ export function CompactSidebarEntry({
             const session = sessionsById[id]
             if (!session) return null
             const isCurrent = isCurrentSidebarSession(id, currentSessionId, globalPanelActive)
-            const status = statusSnapshot.get(id as Parameters<typeof statusSnapshot.get>[0])
-            const childIds = sessionSnapshot.projectionsBySession?.[id]?.values?.subagentCatalog
-            const runningChild = childIds?.some((child) => {
-              const childStatus = statusSnapshot.get(child.id as Parameters<typeof statusSnapshot.get>[0])
-              return (childStatus?.running ?? sessionsById[child.id]?.running) === true
-            }) === true
-            const badge = sessionBadgeState(status, session.running, runningChild)
+            const badge = badgeFor(id, sessionSnapshot, statusSnapshot)
             const rowTitle = sessionRowTitle(session)
             return <div className={`wb-sidebar-session${isCurrent ? ' is-current' : ''}`} key={id}>
               <SessionOpenButton

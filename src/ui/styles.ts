@@ -328,7 +328,7 @@ export const styles: string = `
 /* Direct children only: the overflow menu is a descendant and has its own
    borderless row styling. A bare button selector here gave every menu item a
    control border and overrode the danger colour. */
-.wb-workspace-controls > button, .wb-session-actions > button {
+.wb-workspace-controls > button, .wb-session-actions > button, .wb-menu-anchor > button {
   border: 1px solid var(--wb-border);
   border-radius: 8px;
   background: transparent;
@@ -338,7 +338,7 @@ export const styles: string = `
   line-height: 1.2;
   cursor: pointer;
 }
-.wb-workspace-controls .wb-icon-button {
+.wb-workspace-controls .wb-icon-button, .wb-session-actions .wb-icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -347,7 +347,7 @@ export const styles: string = `
   height: 30px;
   padding: 0;
 }
-.wb-workspace-controls .wb-icon-button[aria-pressed='true'] {
+.wb-workspace-controls .wb-icon-button[aria-pressed='true'], .wb-session-actions .wb-icon-button[aria-pressed='true'] {
   color: var(--wb-accent);
   border-color: color-mix(in srgb, var(--wb-accent) 45%, transparent);
   background: color-mix(in srgb, var(--wb-accent) 10%, transparent);
@@ -365,19 +365,20 @@ export const styles: string = `
 .wb-workspace-controls .wb-danger-link { color: var(--wb-danger); border-color: color-mix(in srgb, var(--wb-danger) 35%, transparent); }
 .wb-workspace-controls .wb-danger-link:hover:not([disabled]) { background: color-mix(in srgb, var(--wb-danger) 12%, transparent); }
 
-/* ---- Workspace overflow menu ------------------------------------------ */
-/* Opens upward from the card footer, so a card at the bottom of the grid
-   never pushes the menu past the viewport edge. */
+/* ---- Card overflow menu ----------------------------------------------- */
+.wb-menu-anchor { position: relative; display: flex; flex: none; }
+.wb-menu[data-side='below'] { top: calc(100% + 4px); bottom: auto; }
 .wb-menu {
   position: absolute;
-  right: var(--wb-card-padding);
-  bottom: calc(100% - 2px);
+  right: 0;
+  bottom: calc(100% + 4px);
+  overflow-y: auto;
   z-index: 5;
   display: flex;
   flex-direction: column;
   gap: 2px;
   width: max-content;
-  min-width: 152px;
+  min-width: min(152px, 80vw);
   max-width: min(232px, calc(100vw - 32px));
   padding: 4px;
   border: 1px solid var(--wb-border);
@@ -388,6 +389,7 @@ export const styles: string = `
 }
 .wb-menu-item {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -403,7 +405,7 @@ export const styles: string = `
   cursor: pointer;
 }
 .wb-menu-item svg { flex: 0 0 auto; }
-.wb-menu-item:hover:not([disabled]) { background: color-mix(in srgb, currentColor 8%, transparent); }
+.wb-menu-item:is(:hover, :focus-visible):not([disabled]) { background: color-mix(in srgb, currentColor 8%, transparent); }
 .wb-menu-item[disabled] { opacity: 0.45; cursor: not-allowed; }
 .wb-menu-danger { color: var(--wb-danger); }
 .wb-menu-danger:hover:not([disabled]) { background: color-mix(in srgb, var(--wb-danger) 12%, transparent); }
@@ -435,7 +437,7 @@ export const styles: string = `
   border: 1px solid var(--wb-border);
   border-radius: 12px;
   background: var(--wb-surface);
-  overflow: hidden;
+  overflow: visible;
 }
 .wb-session-open {
   display: flex;
@@ -465,7 +467,7 @@ export const styles: string = `
   overflow-wrap: anywhere;
 }
 .wb-session-title { font-size: 13.5px; }
-.wb-session-actions { flex: 0 0 auto; padding: 0 10px 0 0; }
+.wb-session-actions { flex: 0 0 auto; padding: 0 10px 0 0; align-items: center; }
 /* A provisional session is not history yet: dashed edge instead of a solid
    card, and the title reads lighter than a real conversation title. */
 .wb-session-blank {
@@ -727,8 +729,8 @@ export const styles: string = `
   .wb-root { padding: 18px 14px; }
   .wb-title-row { align-items: flex-start; }
   .wb-primary { margin-left: 0; }
-  .wb-session { align-items: flex-start; flex-direction: column; }
-  .wb-session-actions { padding: 0 12px 12px; }
+  .wb-session-open { padding-inline: 8px; }
+  .wb-session-actions { padding-right: 6px; gap: 3px; }
   .wb-session-actions button { min-height: 36px; }
   .wb-hidden-path { display: none; }
 }

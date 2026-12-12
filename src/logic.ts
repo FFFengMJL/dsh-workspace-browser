@@ -40,7 +40,7 @@ export interface SessionRecord {
 
 export type ArchivedFilter = 'active' | 'all' | 'archived'
 export type SearchScope = 'all' | 'workspaces' | 'sessions'
-export type WorkspaceOrder = 'manual' | 'name' | 'recent'
+export type WorkspaceOrder = 'manual' | 'name' | 'recent' | 'visited'
 export type SessionOrder = 'manual' | 'recent'
 export type WorkspaceGroupBy = 'workspace' | 'workspace-tree' | 'flat'
 
@@ -151,7 +151,7 @@ export function parseBrowserPreferences(raw: string | null): BrowserPreferences 
       pinnedWorkspaceIds: validIdList(record.pinnedWorkspaceIds),
       hiddenWorkspaceIds: validIdList(record.hiddenWorkspaceIds),
       groupBy: record.groupBy === 'workspace-tree' || record.groupBy === 'flat' ? record.groupBy : 'workspace',
-      workspaceOrder: record.workspaceOrder === 'name' || record.workspaceOrder === 'recent' ? record.workspaceOrder : 'manual',
+      workspaceOrder: record.workspaceOrder === 'name' || record.workspaceOrder === 'recent' || record.workspaceOrder === 'visited' ? record.workspaceOrder : 'manual',
       sessionOrder: record.sessionOrder === 'recent' ? 'recent' : 'manual',
       archivedFilter: record.archivedFilter === 'all' || record.archivedFilter === 'archived' ? record.archivedFilter : 'active',
       showSubagents: record.showSubagents === true,

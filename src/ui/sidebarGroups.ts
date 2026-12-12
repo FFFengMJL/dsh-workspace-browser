@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export const COLLAPSED_GROUPS_KEY = 'dsh-workspace-browser.collapsed-groups.v1'
 
@@ -21,19 +21,27 @@ export function useCollapsedGroups(): {
   fold: (key: string, value: boolean) => void
 } {
   const [collapsed, setCollapsed] = useState(readCollapsed)
+  const local = useRef<Set<string> | null>(null)
   useEffect(() => {
-    try {
-      window.localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...collapsed]))
-    } catch {
-      // Folding still works in memory.
+    const refresh = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== COLLAPSED_GROUPS_KEY) return
+      if (!local.current) setCollapsed(readCollapsed())
     }
-  }, [collapsed])
-  const fold = useCallback((key: string, value: boolean) => setCollapsed((previous) => {
-    if (value === previous.has(key)) return previous
-    const next = new Set(previous)
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
+  const fold = useCallback((key: string, value: boolean) => {
+    // Rebase the single change on storage even if a sibling tab's event is still queued.
+    const next = new Set(local.current ?? readCollapsed())
     if (value) next.add(key)
     else next.delete(key)
-    return next
-  }), [])
+    try {
+      window.localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...next]))
+      local.current = null
+    } catch {
+      local.current = next
+    }
+    setCollapsed(next)
+  }, [])
   return { collapsed, fold }
 }

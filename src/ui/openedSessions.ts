@@ -9,6 +9,7 @@ import {
   removeOpenedSession,
 } from '../logic.js'
 import { readSessionSelection, type SessionCatalogSnapshot, type Source } from './runtime.js'
+import { recordVisit } from './visits.js'
 
 export const OPENED_SESSIONS_EVENT = 'dsh-workspace-browser:opened-sessions-changed'
 
@@ -110,9 +111,11 @@ export function createOpenedSessionController(source: Source<SessionCatalogSnaps
 
     const current = selection.currentSessionId
     if (!observed || current !== observedCurrent) {
+      const initial = !observed
       observed = true
       observedCurrent = current
       if (current && byId[current]?.origin !== 'subagent') {
+        recordVisit(current, initial, catalog)
         update((latest) => appendOpenedSession(latest, current))
       }
     }

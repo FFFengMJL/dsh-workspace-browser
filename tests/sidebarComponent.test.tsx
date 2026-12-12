@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { SessionRecord, WorkspaceRecord } from '../src/logic.js'
 import { CompactSidebarEntry, installSidebarEntry, type CompactSidebarEntryProps, type SectionScroller } from '../src/ui/sidebar.js'
 import { COLLAPSED_GROUPS_KEY } from '../src/ui/sidebarGroups.js'
+import { badgeFor } from '../src/ui/badges.js'
 import { PANEL_ID } from '../src/panel.js'
 import { BROWSER_PREFERENCES_KEY, OPENED_SESSIONS_KEY } from '../src/logic.js'
 import type { PluginRuntime, SessionMenuTarget, Source, UseContextMenu } from '../src/ui/runtime.js'
@@ -120,6 +121,30 @@ function fakeMenu(): { useContextMenu: UseContextMenu; captured: SessionMenuTarg
 }
 
 describe('compact sidebar group action', () => {
+  it('merges queued sibling folds and applies remote changes without writing back', () => {
+    renderSidebar({ items: [workspace], opened: ['s1'] })
+    localStorage.setItem(COLLAPSED_GROUPS_KEY, '["workspace:w2"]')
+    fireEvent.click(screen.getByText('Alpha'))
+    expect(JSON.parse(localStorage.getItem(COLLAPSED_GROUPS_KEY)!)).toEqual(['workspace:w2', 'workspace:w1'])
+    localStorage.removeItem(COLLAPSED_GROUPS_KEY)
+    fireEvent(window, new StorageEvent('storage', { key: COLLAPSED_GROUPS_KEY }))
+    expect(screen.getByText('Session')).toBeTruthy()
+    expect(localStorage.getItem(COLLAPSED_GROUPS_KEY)).toBeNull()
+  })
+
+  it('only rolls up a running child when that child is not counted separately', () => {
+    const snapshot = {
+      byId: { s1: session, child: { ...session, id: 'child', running: true } },
+      projectionsBySession: { s1: { values: { subagentCatalog: [{ id: 'child' }] } } },
+    }
+    const statuses = new Map()
+    expect(badgeFor('s1', snapshot, statuses).label).toBe('子代理运行中')
+    const visible = new Set(['s1', 'child'])
+    expect([...visible].filter(id => badgeFor(id, snapshot, statuses, visible).kind === 'running')).toEqual(['child'])
+    statuses.set('child', { running: false })
+    expect(badgeFor('s1', snapshot, statuses).kind).toBe('idle')
+  })
+
   it('starts a session in the group workspace with one click', () => {
     const { startSession } = renderSidebar({ items: [workspace], opened: ['s1'] })
     fireEvent.click(screen.getByRole('button', { name: '在「Alpha」中新建会话' }))

@@ -7,7 +7,7 @@
  * (`WorkspaceBrowser.tsx`).
  */
 import React, { useEffect, useRef, useState } from 'react'
-import { BLANK_SESSION_HINT, sessionRowActionsLocked, sessionRowTitle, type SessionRecord, type WorkspaceRecord } from '../logic.js'
+import { BLANK_SESSION_HINT, sessionRowActionsLocked, sessionRowTitle, type sessionBadgeState, type SessionRecord, type WorkspaceRecord } from '../logic.js'
 import { ArrowDownIcon, ArrowUpIcon, EyeOffIcon, MoreIcon, PencilIcon, PinIcon, PlusIcon, TrashIcon } from './icons.js'
 
 /** Session actions the browser exposes on every row. */
@@ -33,33 +33,15 @@ export interface WorkspaceCardProps {
   onStartSession(): void
 }
 
-/**
- * One workspace card.
- *
- * Only the three high-frequency controls stay on the card (pin, new session,
- * more). Everything else lives in the overflow menu so the footer keeps a
- * single line in a narrow grid cell. The menu is rendered inside the card and
- * opens upward, which keeps it out of the page scroll container's clipping.
- */
-export function WorkspaceCard({
-  workspace,
-  sessionCount,
-  activity,
-  pinned,
-  manualOrder,
-  canMoveUp,
-  canMoveDown,
-  onOpen,
-  onTogglePin,
-  onHide,
-  onMove,
-  onRename,
-  onDelete,
-  onStartSession,
-}: WorkspaceCardProps): React.JSX.Element {
+function CardMenu({ label, disabled, children }: {
+  label: string
+  disabled?: boolean
+  children: (run: (action: () => void) => void) => React.ReactNode
+}): React.JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false)
   const moreRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const startAtEnd = useRef(false)
 
   // A pointer outside both the trigger and the menu dismisses it. The menu is
   // not a modal: it never traps focus, so page scrolling stays usable.
@@ -74,13 +56,42 @@ export function WorkspaceCard({
     return () => document.removeEventListener('pointerdown', handlePointerDown)
   }, [menuOpen])
 
-  // Move focus into the menu only after it exists. Opening with the keyboard
-  // and with the pointer both land on the first enabled item.
-  useEffect(() => {
-    if (!menuOpen) return
-    const first = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not([disabled])')
-    first?.focus()
-  }, [menuOpen])
+  React.useLayoutEffect(() => {
+    const menu = menuRef.current
+    const trigger = moreRef.current
+    if (!menuOpen || !trigger || !menu) return
+    if (disabled) { setMenuOpen(false); return }
+    // Keep the popup inside the host's scrollport, not just the window.
+    const place = () => {
+      const anchor = trigger.getBoundingClientRect()
+      let top = 0, bottom = window.innerHeight, left = 0, right = window.innerWidth
+      for (let node = trigger.parentElement; node; node = node.parentElement) {
+        const style = getComputedStyle(node)
+        if (!/(auto|scroll|hidden|clip)/.test(style.overflowY || style.overflow)) continue
+        const box = node.getBoundingClientRect()
+        top = Math.max(top, box.top)
+        bottom = Math.min(bottom, box.bottom)
+        left = Math.max(left, box.left)
+        right = Math.min(right, box.right)
+      }
+      const above = anchor.top - top - 6
+      const below = bottom - anchor.bottom - 6
+      menu.dataset.side = below >= above ? 'below' : 'above'
+      menu.style.maxHeight = `${Math.max(0, above, below)}px`
+      menu.style.maxWidth = `${Math.max(0, Math.min(232, right - left - 8))}px`
+      const x = Math.min(right - 4, Math.max(left + 4 + menu.offsetWidth, anchor.right))
+      menu.style.right = `${anchor.right - x}px`
+    }
+    place()
+    const items = menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])')
+    items[startAtEnd.current ? items.length - 1 : 0]?.focus()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [menuOpen, disabled])
 
   /**
    * Close the menu, put focus back on the trigger, then run the action.
@@ -105,6 +116,7 @@ export function WorkspaceCard({
     }
     if (event.key === 'Tab') {
       // Tabbing leaves the menu; the browser's normal order continues.
+      moreRef.current?.focus()
       setMenuOpen(false)
       return
     }
@@ -119,11 +131,32 @@ export function WorkspaceCard({
     else items[index <= 0 ? items.length - 1 : index - 1].focus()
   }
 
+  return <div className="wb-menu-anchor">
+    <button ref={moreRef} className="wb-icon-button" type="button" disabled={disabled}
+      aria-haspopup="menu" aria-expanded={menuOpen} aria-label={`${label} 的更多操作`} title="更多操作"
+      onKeyDown={event => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+        event.preventDefault()
+        startAtEnd.current = event.key === 'ArrowUp'
+        setMenuOpen(true)
+      }}
+      onClick={() => { startAtEnd.current = false; setMenuOpen(open => !open) }}
+    ><MoreIcon /></button>
+    {menuOpen && <div ref={menuRef} className="wb-menu" role="menu" aria-label={`${label} 的操作`} onKeyDown={handleMenuKeyDown}>
+      {children(run)}
+    </div>}
+  </div>
+}
+
+export function WorkspaceCard({
+  workspace, sessionCount, activity, pinned, manualOrder, canMoveUp, canMoveDown,
+  onOpen, onTogglePin, onHide, onMove, onRename, onDelete, onStartSession,
+}: WorkspaceCardProps): React.JSX.Element {
   const moveHint = manualOrder ? undefined : '切换到“手动顺序”后可调整顺序'
   const moveUpDisabled = !manualOrder || !canMoveUp
   const moveDownDisabled = !manualOrder || !canMoveDown
 
-  return <article className="wb-workspace">
+  return <article className="wb-workspace" data-wb-project={workspace.workspaceId}>
     <button className="wb-workspace-open" type="button" onClick={onOpen} title={workspace.title}>
       <span className="wb-workspace-title">{workspace.title}</span>
       <span className="wb-workspace-path" title={workspace.path}>{workspace.path}</span>
@@ -148,23 +181,7 @@ export function WorkspaceCard({
         <span>新会话</span>
       </button>
       <span className="wb-controls-spacer" />
-      <button
-        ref={moreRef}
-        className="wb-icon-button"
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-label={`${workspace.title} 的更多操作`}
-        title="更多操作"
-        onClick={() => setMenuOpen((open) => !open)}
-      ><MoreIcon /></button>
-      {menuOpen && <div
-        ref={menuRef}
-        className="wb-menu"
-        role="menu"
-        aria-label={`${workspace.title} 的操作`}
-        onKeyDown={handleMenuKeyDown}
-      >
+      <CardMenu label={workspace.title}>{run => <>
         <button type="button" role="menuitem" className="wb-menu-item" onClick={() => run(onHide)}>
           <EyeOffIcon /><span>隐藏</span>
         </button>
@@ -195,14 +212,15 @@ export function WorkspaceCard({
         <button type="button" role="menuitem" className="wb-menu-item wb-menu-danger" onClick={() => run(onDelete)}>
           <TrashIcon /><span>删除工作区</span>
         </button>
-        {!manualOrder && <p className="wb-menu-note">当前按名称或最近活动排序；切换为“手动顺序”后可上下移动。</p>}
-      </div>}
+        {!manualOrder && <p className="wb-menu-note">切换为“手动顺序”后可上下移动。</p>}
+      </>}</CardMenu>
     </div>
   </article>
 }
 
 export interface SessionRowProps {
   session: SessionRecord
+  badge?: ReturnType<typeof sessionBadgeState>
   archived: boolean
   pinned: boolean
   /** True while an action for this row is in flight. */
@@ -216,6 +234,7 @@ export interface SessionRowProps {
 
 export function SessionRow({
   session,
+  badge,
   archived,
   pinned,
   busy,
@@ -229,13 +248,14 @@ export function SessionRow({
   // A provisional session has no conversation to rename or fork yet, so those
   // two controls stay off; opening it is exactly how the user resumes the draft.
   const locked = sessionRowActionsLocked(session)
+  const stateLabel = badge ? (badge.kind === 'idle' ? '' : badge.label) : session.running ? '运行中' : ''
   return <article className={session.blank === true ? 'wb-session wb-session-blank' : 'wb-session'}>
     <button className="wb-session-open" type="button" onClick={onOpen} title={session.displayTitle}>
       <span className="wb-session-heading">
         <span className="wb-session-title">{title}</span>
         {session.blank === true && <span className="wb-badge" title="尚未开始对话的新会话">{BLANK_SESSION_HINT}</span>}
         {delegated && <span className="wb-badge" title="由父会话委派创建的子代理会话">子代理</span>}
-        {session.running && <span className="wb-badge wb-badge-live">运行中</span>}
+        {stateLabel && <span className="wb-badge wb-badge-live">{stateLabel}</span>}
       </span>
       <span className="wb-session-meta">
         {session.updatedAt ? new Date(session.updatedAt).toLocaleString() : '时间未知'}
@@ -244,11 +264,14 @@ export function SessionRow({
       </span>
     </button>
     <div className="wb-session-actions" aria-label="会话操作">
-      <button type="button" title={pinned ? '取消置顶' : '置顶'} aria-label={pinned ? '取消置顶' : '置顶'} disabled={busy} onClick={() => onAction('pin')}>{pinned ? '取消置顶' : '置顶'}</button>
-      <button type="button" title={archived ? '恢复归档' : '归档'} aria-label={archived ? '恢复归档' : '归档'} disabled={busy} onClick={() => onAction('archive')}>{archived ? '恢复' : '归档'}</button>
-      <button type="button" title={locked ? '新会话开始对话后才能重命名' : '重命名会话'} aria-label="重命名会话" disabled={busy || locked} onClick={onRename}>重命名</button>
-      <button type="button" title={locked ? '新会话开始对话后才能分叉' : '分叉会话'} aria-label="分叉会话" disabled={busy || locked || archived} onClick={() => onAction('fork')}>分叉</button>
-      <button type="button" title="复制会话 ID" aria-label="复制会话 ID" disabled={busy} onClick={() => onAction('copy')}>复制 ID</button>
+      <button type="button" className="wb-icon-button" aria-pressed={pinned} title={pinned ? '取消置顶' : '置顶'} aria-label={pinned ? '取消置顶' : '置顶'} disabled={busy} onClick={() => onAction('pin')}><PinIcon filled={pinned} /></button>
+      <CardMenu label={title} disabled={busy}>{run => <>
+        <button type="button" role="menuitem" className="wb-menu-item" title={locked ? '新会话开始对话后才能重命名' : undefined} disabled={locked} onClick={() => run(onRename)}>重命名</button>
+        <button type="button" role="menuitem" className="wb-menu-item" title={locked ? '新会话开始对话后才能分叉' : undefined} disabled={locked || archived} onClick={() => run(() => onAction('fork'))}>分叉会话</button>
+        <button type="button" role="menuitem" className="wb-menu-item" onClick={() => run(() => onAction('copy'))}>复制会话 ID</button>
+        <div className="wb-menu-separator" role="separator" />
+        <button type="button" role="menuitem" className="wb-menu-item" onClick={() => run(() => onAction('archive'))}>{archived ? '恢复归档' : '归档'}</button>
+      </>}</CardMenu>
     </div>
   </article>
 }

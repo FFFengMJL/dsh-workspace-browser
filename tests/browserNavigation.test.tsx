@@ -3,6 +3,7 @@ import React from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { WorkspaceBrowser } from '../src/ui/WorkspaceBrowser.js'
+import { VISITS_KEY } from '../src/ui/visits.js'
 import type { BrowserServices } from '../src/ui/runtime.js'
 
 const source = <T,>(snapshot: T) => ({ getSnapshot: () => snapshot, subscribe: () => () => {} })
@@ -27,6 +28,15 @@ function panel() {
 
 const search = (value: string) => fireEvent.change(screen.getByLabelText('搜索工作区与会话'), { target: { value } })
 afterEach(() => { cleanup(); localStorage.clear() })
+
+it('sorts by actual visits even when another project has newer activity', () => {
+  localStorage.setItem(VISITS_KEY, JSON.stringify(['new', 'old']))
+  panel()
+  fireEvent.change(screen.getByLabelText('排序'), { target: { value: 'visited' } })
+  expect(document.querySelector('.wb-workspace-title')?.textContent).toBe('支付平台')
+  fireEvent.change(screen.getByLabelText('排序'), { target: { value: 'manual' } })
+  expect(document.querySelector('.wb-workspace-title')?.textContent).toBe('旧项目')
+})
 
 it('orders by visible activity, ignoring a newer archived session', () => {
   panel()
