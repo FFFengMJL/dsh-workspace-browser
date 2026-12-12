@@ -6,6 +6,29 @@ import { QuickSwitch } from '../src/ui/QuickSwitch.js'
 
 afterEach(cleanup)
 
+it('deduplicates visited projects and searches outside history until the query clears', () => {
+  const props = fixture()
+  props.workspaces[1].sessionIds.push('extra')
+  props.sessions.push({ ...props.sessions[1], id: 'extra', displayTitle: '测试任务' })
+  render(<QuickSwitch {...props} visits={['extra', 'south', 'missing']} />)
+  expect(screen.getByRole('dialog', { name: '最近打开' })).toBeTruthy()
+  expect(screen.getByRole('group', { name: '最近会话' }).querySelectorAll('[role=option]')).toHaveLength(2)
+  expect(screen.getByRole('group', { name: '最近工作区' }).querySelectorAll('[role=option]')).toHaveLength(1)
+  const box = screen.getByRole('combobox')
+  fireEvent.change(box, { target: { value: 'north' } })
+  expect(screen.getByRole('group', { name: '工作区' })).toBeTruthy()
+  expect(screen.getByRole('group', { name: '会话' })).toBeTruthy()
+  fireEvent.change(box, { target: { value: '' } })
+  expect(screen.queryByTitle('/work/north')).toBeNull()
+  expect(screen.getAllByRole('option')).toHaveLength(3)
+})
+
+it('offers search rather than backfilling unvisited projects', () => {
+  render(<QuickSwitch {...fixture()} visits={[]} />)
+  expect(screen.queryAllByRole('option')).toHaveLength(0)
+  expect(screen.getByRole('status').textContent).toContain('输入关键词')
+})
+
 function fixture() {
   const workspaces = ['north', 'south'].map(workspaceId => ({
     workspaceId, title: '支付平台', path: `/work/${workspaceId}`, sessionIds: [workspaceId],
@@ -24,7 +47,7 @@ it('resolves recent session ids only from supplied targets; distinguishes same-i
   expect(props.onSession).toHaveBeenCalledWith('south')
   fireEvent.keyDown(box, { key: 'ArrowUp' })
   fireEvent.keyDown(box, { key: 'Enter' })
-  expect(props.onWorkspace).toHaveBeenCalledWith('south')
+  expect(props.onWorkspace).toHaveBeenCalledWith('north')
   fireEvent.click(screen.getByTitle('/work/north'))
   expect(props.onWorkspace).toHaveBeenLastCalledWith('north')
 })
@@ -69,7 +92,7 @@ it('distinguishes identical titles within one workspace even for matching ID suf
   const ids = ['north-12345678', 'south-12345678']
   const workspaces = [{ ...props.workspaces[0], sessionIds: ids }]
   const sessions = ids.map(id => ({ ...props.sessions[0], id }))
-  render(<QuickSwitch {...props} workspaces={workspaces} sessions={sessions} />)
+  render(<QuickSwitch {...props} workspaces={workspaces} sessions={sessions} visits={ids} />)
   for (const id of ids) {
     const detail = screen.getByText(`#${id}`, { exact: false })
     expect(detail.textContent).toContain(new Date(1).toLocaleString())

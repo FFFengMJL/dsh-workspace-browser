@@ -33,7 +33,7 @@ import {
 } from '../logic.js'
 import { SessionRow, WorkspaceCard, type SessionAction } from './cards.js'
 import { AddWorkspaceDialog, ArchiveConfirmDialog, DeleteWorkspaceDialog, HiddenWorkspacesDialog, RenameDialog, WorkspaceRenameDialog } from './dialogs.js'
-import { ChevronDownIcon, SettingsIcon } from './icons.js'
+import { ChevronDownIcon, HistoryIcon, SettingsIcon } from './icons.js'
 import { consumeAddWorkspaceIntent, onAddWorkspaceRequest, onQuickSwitch } from './intents.js'
 import { QuickSwitch } from './QuickSwitch.js'
 import { updateBrowserPreferences, useBrowserPreferences } from './preferences.js'
@@ -768,7 +768,8 @@ export function WorkspaceBrowser({
           <h1>{details?.title ?? '工作区浏览器'}</h1>
           {details && <p className="wb-path" title={details.path}>{details.path}</p>}
         </div>
-        <button type="button" className="wb-secondary" onClick={() => setSwitching(true)}>快速切换</button>
+        <button type="button" className="wb-secondary" aria-haspopup="dialog" title="查看最近打开的会话，或搜索工作区与会话"
+          onClick={() => setSwitching(true)}><HistoryIcon /> 最近打开</button>
         {details && <button className="wb-primary" type="button" onClick={() => startSession(details.workspaceId)}>＋ 新会话</button>}
         {!details && <button className="wb-primary" type="button" onClick={beginAddWorkspace}>＋ 添加工作区</button>}
       </div>

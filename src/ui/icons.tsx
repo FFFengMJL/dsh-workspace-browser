@@ -29,6 +29,12 @@ function Svg({ size = 16, children }: IconProps & { readonly children: React.Rea
   >{children}</svg>
 }
 
+export function HistoryIcon({ size = 16 }: IconProps): React.JSX.Element {
+  return <Svg size={size}>
+    <path d="M3 4v5h5M3.6 9a9 9 0 1 1 .2 6.5M12 7v5l3 2" />
+  </Svg>
+}
+
 /** Sidebar glyph: four panes, mirroring the workspace grid. */
 export function PanelIcon({ size = 18 }: IconProps): React.JSX.Element {
   return <Svg size={size}>

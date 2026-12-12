@@ -11,11 +11,11 @@ Browse all your DeepSeek Harness (DSH) projects in a full-width panel. Keep just
 | Goal | How to get there |
 | --- | --- |
 | See all projects | Open **工作区浏览器** in the sidebar. Pick a card to see its sessions. Going back restores the overview search and position. |
-| Jump to a conversation | Open **快速切换** (Quick switch) in the panel or compact sidebar. Type a project or session name, initials, or path. Use ↑/↓, Enter and Esc. No global shortcut is registered. |
+| Find a conversation | Open **最近打开** (Recently opened) in the panel or compact sidebar. With no query, it lists visited sessions and their workspaces, most recent first. Type to search beyond history. Use ↑/↓, Enter and Esc. No global shortcut is registered. |
 | Keep the sidebar short | Under **筛选与设置**, enable **简化原生会话树**. The compact sidebar groups visited sessions by workspace. Turn it off to restore the native tree. |
 | Find a project when starting a session | Enable **增强原生工作区选择器** for a searchable picker on the new or blank session page. This is independent of the sidebar. |
 
-For example, **星空笔记** matches `星空`, `xingkong` or `xkbj` in Quick switch and the enhanced picker. In Quick switch, `xkbj 导出` can find a session titled **导出图片** in that project. Hidden projects and archived sessions are excluded from Quick switch. The panel's regular search matches catalog names, paths, session titles and IDs, not conversation text.
+For example, **星空笔记** matches `星空`, `xingkong` or `xkbj` in Recently opened and the enhanced picker. In Recently opened, `xkbj 导出` can find a session titled **导出图片** in that project. Hidden projects and archived sessions are excluded. The panel's regular search matches catalog names, paths, session titles and IDs, not conversation text.
 
 ## Recommended settings for many projects
 

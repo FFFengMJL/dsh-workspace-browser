@@ -7,6 +7,7 @@ interface QuickEntry {
   key: string
   label: string
   detail: string
+  ownerKey?: string
   fields: readonly string[]
 }
 
@@ -38,7 +39,7 @@ export function buildQuickIndex(workspaces: readonly WorkspaceRecord[], sessions
     duplicates.push(rows.length)
     groups.set(group, duplicates)
     rows.push({
-      kind: 'session', id, key: `s:${id}`, label: title.name,
+      kind: 'session', id, key: `s:${id}`, label: title.name, ownerKey: owner?.key,
       detail: owner ? `${owner.label} · ${owner.detail}` : '未分组',
       fields: [title.title, title.pinyin, title.initials, normalizeSearchText(displayTitle), normalizeSearchText(id), ...owner?.fields ?? []],
     })
@@ -60,9 +61,21 @@ export function buildQuickIndex(workspaces: readonly WorkspaceRecord[], sessions
 /** Direct name hits before owner/path matches. Stable ties keep the input order. */
 export function quickResults(index: readonly QuickEntry[], visits: readonly string[], query: string): QuickEntry[] {
   const terms = searchTerms(query)
+  if (!terms.length) {
+    const byKey = new Map(index.map(row => [row.key, row]))
+    const sessions: QuickEntry[] = []
+    const projects = new Set<QuickEntry>()
+    for (const id of new Set(visits)) {
+      const row = byKey.get(`s:${id}`)
+      if (!row) continue
+      sessions.push(row)
+      const project = row.ownerKey && byKey.get(row.ownerKey)
+      if (project) projects.add(project)
+    }
+    return [...sessions, ...projects]
+  }
   const recent = new Map(visits.map((id, i) => [id, i]))
   const rank = (row: QuickEntry) => row.kind === 'session' ? recent.get(row.id) ?? Infinity : Infinity
-  if (!terms.length) return [...index].sort((a, b) => rank(a) - rank(b))
   const matches = index.filter(row => terms.every(term => row.fields.some(field => field.includes(term)
     || (term.includes('ü') && field.includes(term.replace(/ü/g, 'v'))))))
   const name = normalizeSearchText(query)
@@ -74,5 +87,8 @@ export function quickResults(index: readonly QuickEntry[], visits: readonly stri
     return terms.every(term => title.includes(term) || pinyin.includes(term.replace(/ü/g, 'v'))
       || initials.includes(term.replace(/ü/g, 'v'))) ? 2 : 3
   }
-  return matches.sort((a, b) => score(a) - score(b) || rank(a) - rank(b))
+  matches.sort((a, b) => score(a) - score(b) || rank(a) - rank(b))
+  // Keep the strongest match first, then group by type in keyboard order.
+  const first = matches[0]?.kind
+  return [...matches.filter(row => row.kind === first), ...matches.filter(row => row.kind !== first)]
 }

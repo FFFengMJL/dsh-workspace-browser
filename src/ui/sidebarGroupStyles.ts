@@ -1,5 +1,7 @@
 export const sidebarGroupStyles = `
-.wb-sidebar-sessions-head { flex-wrap: wrap; }
+.wb-sidebar-sessions-head { container: wb-head / inline-size; gap: 5px; flex-wrap: wrap; }
+.wb-sidebar-sessions-head .wb-history { margin-inline-start: auto; gap: 4px; white-space: nowrap; }
+@container wb-head (max-width: 216px) { .wb-history span { display: none; } }
 .wb-shortcut-anchor { display: flex; flex: none; }
 .wb-sidebar-sessions-head .wb-shortcut-button {
   display: inline-flex; align-items: center; justify-content: center;

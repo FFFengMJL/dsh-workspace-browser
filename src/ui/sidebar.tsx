@@ -23,7 +23,7 @@ import {
   type BrowserPreferences,
 } from '../logic.js'
 import { PANEL_ID } from '../panel.js'
-import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, CloseIcon, PanelIcon, PlusIcon, TrashIcon } from './icons.js'
+import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, CloseIcon, HistoryIcon, PanelIcon, PlusIcon, TrashIcon } from './icons.js'
 import { CardMenu } from './cards.js'
 import { groupKey, useCollapsedGroups } from './sidebarGroups.js'
 import { badgeFor } from './badges.js'
@@ -436,7 +436,10 @@ export function CompactSidebarEntry({
         <div className="wb-sidebar-sessions-head">
         <span>已打开会话</span>
         <span>{visibleIds.length} 项</span>
-        <button type="button" className="wb-shortcut-button" onClick={() => { openBrowser(); requestQuickSwitch() }}>快速切换</button>
+        <button type="button" className="wb-shortcut-button wb-history" aria-label="最近打开" aria-haspopup="dialog"
+          title="查看最近打开的会话，或搜索工作区与会话" onClick={() => { openBrowser(); requestQuickSwitch() }}>
+          <HistoryIcon size={15} /><span>最近打开</span>
+        </button>
         <CardMenu label="管理快捷入口" floating>{run => <>
           <button type="button" role="menuitem" onClick={() => run(() => fold(groups.map(g => groupKey(g.workspaceId)), true))}><ArrowUpIcon />全部折叠</button>
           <button type="button" role="menuitem" onClick={() => run(() => fold(groups.map(g => groupKey(g.workspaceId)), false))}><ArrowDownIcon />全部展开</button>

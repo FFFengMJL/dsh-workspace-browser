@@ -13,7 +13,7 @@ import { FolderIcon } from './icons.js'
 
 interface DialogProps {
   titleId: string
-  title: string
+  title: React.ReactNode
   description?: string
   /** Called for Escape, backdrop clicks, and the footer's cancel button. */
   onClose(): void
