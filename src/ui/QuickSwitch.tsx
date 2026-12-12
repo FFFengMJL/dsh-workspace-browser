@@ -9,6 +9,7 @@ interface QuickSwitchProps {
   workspaces: readonly WorkspaceRecord[]
   sessions: readonly SessionRecord[]
   visits: readonly string[]
+  status?: string
   onWorkspace(id: string): void
   onSession(id: string): void
   onClose(): void
@@ -30,7 +31,7 @@ const styles = `
 @media(max-width:440px){ .wb-quick-hint { display:none } }
 `
 
-export function QuickSwitch({ workspaces, sessions, visits, onWorkspace, onSession, onClose }: QuickSwitchProps): React.JSX.Element {
+export function QuickSwitch({ workspaces, sessions, visits, status, onWorkspace, onSession, onClose }: QuickSwitchProps): React.JSX.Element {
   const uid = useId()
   const [query, setQuery] = useState('')
   const index = useMemo(() => buildQuickIndex(workspaces, sessions), [workspaces, sessions])
@@ -41,7 +42,7 @@ export function QuickSwitch({ workspaces, sessions, visits, onWorkspace, onSessi
   const list = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (active >= 0) list.current?.children[active]?.scrollIntoView?.({ block: 'nearest' })
-  }, [active, selected])
+  }, [active, selected, query])
 
   const choose = (i: number) => {
     const row = results[i]
@@ -84,7 +85,7 @@ export function QuickSwitch({ workspaces, sessions, visits, onWorkspace, onSessi
         <small>{row.kind === 'workspace' ? '工作区' : !query.trim() && visits.includes(row.id) ? '最近访问' : '会话'}</small>
       </div>)}
     </div>
-    {!results.length && <p role="status">没有匹配的工作区或会话</p>}
+    {status ? <p role="status">{status}</p> : !results.length && <p role="status">没有匹配的工作区或会话</p>}
     {results.length > 0 && active < 0 && <p role="status">列表已更新，请重新选择</p>}
   </Dialog>
 }

@@ -5,14 +5,16 @@ import { parseOpenedSessionIds } from '../logic.js'
 export const VISITS_KEY = 'dsh-workspace-browser.visits.v1'
 
 let ids: readonly string[] = []
-let memoryOnly = false
+// Only replay visits that failed to persist, not the stale history behind them.
+let pending: readonly string[] = []
 const listeners = new Set<() => void>()
 
-function read(): readonly string[] {
+function read(): readonly string[] | undefined {
   try {
-    return parseOpenedSessionIds(window.localStorage.getItem(VISITS_KEY))
+    const stored = parseOpenedSessionIds(window.localStorage.getItem(VISITS_KEY))
+    return pending.length ? [...new Set([...pending, ...stored])] : stored
   } catch {
-    return ids
+    return undefined
   }
 }
 
@@ -25,7 +27,7 @@ function publish(next: readonly string[]): void {
 function onStorage(event: StorageEvent): void {
   if (event.key !== VISITS_KEY && event.key !== null) return
   // Read the live local value rather than applying stale or sessionStorage payloads.
-  if (!memoryOnly) publish(read())
+  publish(read() ?? ids)
 }
 
 function subscribe(notify: () => void): () => void {
@@ -33,7 +35,7 @@ function subscribe(notify: () => void): () => void {
   if (listeners.size === 1) {
     window.addEventListener('storage', onStorage)
     // A different tab may have navigated while the panel was unmounted.
-    if (!memoryOnly) publish(read())
+    publish(read() ?? ids)
   }
   return () => {
     listeners.delete(notify)
@@ -50,19 +52,23 @@ export function useVisitIds(): readonly string[] {
 /** Called only for a confirmed entry with a complete, ready catalog. */
 export function recordVisit(id: string, initial: boolean, catalog: ReadonlySet<string>): void {
   if (typeof window === 'undefined') return
-  const latest = memoryOnly ? ids : read()
+  const merged = read()
+  const latest = merged ?? ids
   // Restoring an old tab must not promote its current session over another tab's visits.
   if (initial && latest.length) {
     publish(latest)
     return
   }
   const next = [id, ...latest.filter(previous => previous !== id && catalog.has(previous))]
-  try {
-    window.localStorage.setItem(VISITS_KEY, JSON.stringify(next))
-    memoryOnly = false
-  } catch {
-    // Do not compose subsequent changes on a stale readable value after a quota failure.
-    memoryOnly = true
+  pending = [id, ...pending.filter(previous => previous !== id && catalog.has(previous))]
+  // Never replace a history we couldn't read. Retry on the next confirmed entry.
+  if (merged) {
+    try {
+      window.localStorage.setItem(VISITS_KEY, JSON.stringify(next))
+      pending = []
+    } catch {
+      // Keep pending visits ahead of future updates from other tabs.
+    }
   }
   publish(next)
 }

@@ -8,9 +8,9 @@ import { requestQuickSwitch } from '../src/ui/intents.js'
 import type { BrowserServices } from '../src/ui/runtime.js'
 
 const source = <T,>(snapshot: T) => ({ getSnapshot: () => snapshot, subscribe: () => () => {} })
-function panel() {
+function panel(catalog?: { phase: 'pending' | 'ready'; state: 'loading' | 'error' }) {
   const services = {
-    workspaces: source({ items: [
+    workspaces: source(catalog ?? { items: [
       { workspaceId: 'a', title: '旧项目', path: '/old', sessionIds: ['old', 'hidden'] },
       { workspaceId: 'b', title: '支付平台', path: '/pay', sessionIds: ['new'] },
     ], archivedSessionIds: ['hidden'], phase: 'ready' }),
@@ -29,6 +29,38 @@ function panel() {
 
 const search = (value: string) => fireEvent.change(screen.getByLabelText('搜索工作区与会话'), { target: { value } })
 afterEach(() => { cleanup(); localStorage.clear() })
+
+it('restores the loaded overview page before applying its scroll position', () => {
+  const ids = Array.from({ length: 81 }, (_, i) => `task${i}`)
+  const services = {
+    workspaces: source({ items: [{ workspaceId: 'w', title: '测试组', path: '/work', sessionIds: ids }], phase: 'ready' }),
+    sessions: source({ ids, byId: Object.fromEntries(ids.map(id => [id, { id, displayTitle: id, running: false, updatedAt: 1 }])), phase: 'ready' }),
+    sessionStatus: source(new Map()), uiWorkspace: {}, workspaceController: {},
+  } as unknown as BrowserServices
+  render(<WorkspaceBrowser {...services} />)
+  search('测试组')
+  fireEvent.click(screen.getByText(/加载更多/))
+  expect(screen.getByText('task80')).toBeTruthy()
+  fireEvent.click(screen.getByTitle('测试组'))
+  expect(screen.queryByText('task80')).toBeNull()
+  fireEvent.click(screen.getByText('← 所有工作区'))
+  expect(screen.getByText('task80')).toBeTruthy()
+  search('')
+})
+
+it.each([
+  { phase: 'pending', state: 'loading', message: '正在加载' },
+  { phase: 'ready', state: 'error', message: '加载失败' },
+] as const)('withholds recent sessions when workspace metadata is $state', ({ phase, state, message }) => {
+  localStorage.setItem(VISITS_KEY, JSON.stringify(['hidden', 'new']))
+  requestQuickSwitch()
+  panel({ phase, state })
+  const list = screen.getByRole('listbox')
+  expect(list.childElementCount).toBe(0)
+  fireEvent.change(screen.getByLabelText('搜索工作区或会话'), { target: { value: '归档任务' } })
+  expect(list.childElementCount).toBe(0)
+  expect(screen.getByRole('dialog').textContent).toContain(message)
+})
 
 it('accepts a sidebar switch request before mounting and excludes archived visits', () => {
   localStorage.setItem(VISITS_KEY, JSON.stringify(['hidden', 'new']))

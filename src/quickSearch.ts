@@ -29,15 +29,31 @@ export function buildQuickIndex(workspaces: readonly WorkspaceRecord[], sessions
   const titles = createWorkspaceSearchIndex(sessions.map(session => ({
     workspaceId: session.id, title: sessionRowTitle(session), path: '', sessionIds: [],
   })))
+  const groups = new Map<string, number[]>()
   sessions.forEach(({ id, displayTitle }, i) => {
     const owner = owners.get(id)
     const title = titles[i]
+    const group = JSON.stringify([owner?.id, title.name])
+    const duplicates = groups.get(group) ?? []
+    duplicates.push(rows.length)
+    groups.set(group, duplicates)
     rows.push({
       kind: 'session', id, key: `s:${id}`, label: title.name,
       detail: owner ? `${owner.label} · ${owner.detail}` : '未分组',
       fields: [title.title, title.pinyin, title.initials, normalizeSearchText(displayTitle), normalizeSearchText(id), ...owner?.fields ?? []],
     })
   })
+  for (const indices of groups.values()) {
+    if (indices.length < 2) continue
+    const suffixes = new Set(indices.map(i => rows[i].id.slice(-8)))
+    for (const i of indices) {
+      const row = rows[i]
+      const id = suffixes.size === indices.length ? row.id.slice(-8) : row.id
+      const updatedAt = sessions[i - workspaces.length].updatedAt
+      const time = updatedAt ? `${new Date(updatedAt).toLocaleString()} · ` : ''
+      row.detail = `#${id} · ${time}${row.detail}`
+    }
+  }
   return rows
 }
 

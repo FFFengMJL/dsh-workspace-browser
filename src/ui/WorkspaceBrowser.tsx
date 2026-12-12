@@ -54,7 +54,7 @@ interface ViewState {
   workspaceId: string | null
   query: string
   scope: SearchScope
-  overview?: { query: string; scope: SearchScope; scrollY: number; anchor?: string; offset?: number }
+  overview?: { query: string; scope: SearchScope; scrollY: number; depth: number; anchor?: string; offset?: number }
   anchor?: string
   offset?: number
   depth?: number
@@ -247,12 +247,14 @@ export function WorkspaceBrowser({
    */
   const sessionHits = sessionRows(sessionIds, workspaceOwners)
   // Switching must never unarchive a session or expose a hidden project.
-  const switchRows = useMemo(() => switching ? filterSessionIds({
+  const switchStatus = workspaceSnapshot.state === 'error' ? '工作区加载失败，暂时无法切换会话'
+    : workspaceSnapshot.phase !== 'ready' || sessionSnapshot.phase !== 'ready' ? '正在加载工作区和会话…' : ''
+  const switchRows = useMemo(() => switching && !switchStatus ? filterSessionIds({
     ...visibility, ids: sessionIds, archivedFilter: 'active',
   }).filter(id => {
     const owner = workspaceOwners.get(id)
     return !owner || !hiddenWorkspaceIds.has(owner.workspaceId)
-  }).map(id => sessionsById[id]) : [], [switching, visibility, sessionIds, workspaceOwners, hiddenWorkspaceIds, sessionsById])
+  }).map(id => sessionsById[id]) : [], [switching, switchStatus, visibility, sessionIds, workspaceOwners, hiddenWorkspaceIds, sessionsById])
   const ungroupedRows = sessionRows(getUngroupedSessionIds(workspaces, sessionIds))
   const isSearching = Boolean(view.query.trim())
   /** Held in a local const so the notice handler narrows to a plain string. */
@@ -265,19 +267,24 @@ export function WorkspaceBrowser({
     const next = { ...view, ...patch, idleOpen }
     if (patch.workspaceId !== undefined && patch.workspaceId !== view.workspaceId) {
       if (patch.workspaceId === null) {
-        Object.assign(next, view.overview ?? { query: '', scrollY: 0 }, { overview: undefined })
+        Object.assign(next, view.overview ?? { query: '', scrollY: 0, depth: SESSION_PAGE_SIZE }, { overview: undefined })
       } else {
         const card = Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[data-wb-project]') ?? [])
           .find(node => node.dataset.wbProject === patch.workspaceId)
         next.overview = view.overview ?? {
           anchor: patch.workspaceId, offset: card?.getBoundingClientRect().top,
-          query: view.query, scope: view.scope,
+          query: view.query, scope: view.scope, depth: visibleLimit,
           scrollY: rootRef.current ? panelScroller(rootRef.current).scrollTop : 0,
         }
         next.query = ''
+        next.depth = SESSION_PAGE_SIZE
         next.anchor = undefined
         next.scrollY = 0
       }
+      setVisibleLimit(next.depth ?? SESSION_PAGE_SIZE)
+    } else if (next.query !== view.query || next.scope !== view.scope) {
+      next.depth = SESSION_PAGE_SIZE
+      setVisibleLimit(SESSION_PAGE_SIZE)
     }
     Object.assign(navigationMemory, next)
     setView(next)
@@ -289,9 +296,6 @@ export function WorkspaceBrowser({
     if (firstPage.current) { firstPage.current = false; return }
     setVisibleLimit(SESSION_PAGE_SIZE)
   }, [
-    view.query,
-    view.workspaceId,
-    view.scope,
     preferences.sessionOrder,
     preferences.archivedFilter,
     preferences.groupBy,
@@ -745,6 +749,7 @@ export function WorkspaceBrowser({
   return <main ref={rootRef} className="wb-root" data-compact={preferences.compactWorkspaces}>
     <style>{styles}</style>
     {switching && <QuickSwitch workspaces={visibleWorkspaces} sessions={switchRows} visits={visits}
+      status={switchStatus}
       onClose={() => setSwitching(false)}
       onWorkspace={workspaceId => {
         setSwitching(false)

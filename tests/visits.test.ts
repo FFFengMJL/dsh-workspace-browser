@@ -13,7 +13,7 @@ afterEach(() => {
 })
 
 function setup(active: string) {
-  const ids = ['a', 'b', 'c', 'child']
+  const ids = ['a', 'b', 'c', 'd', 'child']
   function snapshot(current: string, incomplete = false): SessionCatalogSnapshot {
     return {
       ids, phase: 'ready',
@@ -78,5 +78,21 @@ it('keeps the latest ordering through denied writes and resumes persistence on t
   spy.mockRestore()
   enter('a')
   expect(localStorage.getItem(VISITS_KEY)).toBe('["a","c","b"]')
+  controller.dispose()
+})
+
+it('rebases only unsaved visits on other tabs even before their storage events arrive', () => {
+  const { controller, result, enter } = setup('a')
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw Error('quota') })
+  enter('b')
+  spy.mockRestore()
+  localStorage.setItem(VISITS_KEY, '["c","a"]')
+  act(() => { window.dispatchEvent(new StorageEvent('storage', { key: VISITS_KEY })) })
+  expect(result.current).toEqual(['b', 'c', 'a'])
+  // A second tab updates storage again before the notification is delivered.
+  localStorage.setItem(VISITS_KEY, '["c","b"]')
+  enter('d')
+  expect(result.current).toEqual(['d', 'b', 'c'])
+  expect(localStorage.getItem(VISITS_KEY)).toBe('["d","b","c"]')
   controller.dispose()
 })

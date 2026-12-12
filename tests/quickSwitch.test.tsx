@@ -64,6 +64,29 @@ it('keeps selection by id as rows reorder and never silently substitutes a remov
   expect(screen.getByRole('status').textContent).toContain('没有匹配')
 })
 
+it('distinguishes identical titles within one workspace even for matching ID suffixes', () => {
+  const props = fixture()
+  const ids = ['north-12345678', 'south-12345678']
+  const workspaces = [{ ...props.workspaces[0], sessionIds: ids }]
+  const sessions = ids.map(id => ({ ...props.sessions[0], id }))
+  render(<QuickSwitch {...props} workspaces={workspaces} sessions={sessions} />)
+  for (const id of ids) {
+    const detail = screen.getByText(`#${id}`, { exact: false })
+    expect(detail.textContent).toContain(new Date(1).toLocaleString())
+    expect(detail.textContent).toContain('/work/north')
+    fireEvent.click(detail)
+    expect(props.onSession).toHaveBeenLastCalledWith(id)
+  }
+})
+
+it('reveals the first result on a query change even if the selection is unchanged', () => {
+  render(<QuickSwitch {...fixture()} />)
+  const row = screen.getByRole('option', { selected: true })
+  row.scrollIntoView = vi.fn()
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: '退款' } })
+  expect(row.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+})
+
 it('protects composition keys, cancels and returns focus to the launcher', () => {
   const props = fixture()
   const launcher = document.body.appendChild(document.createElement('button'))
