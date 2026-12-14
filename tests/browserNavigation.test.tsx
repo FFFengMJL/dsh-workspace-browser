@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { WorkspaceBrowser } from '../src/ui/WorkspaceBrowser.js'
 import { VISITS_KEY } from '../src/ui/visits.js'
 import { requestWorkspace } from '../src/ui/intents.js'
@@ -31,13 +31,33 @@ const search = (value: string) => fireEvent.change(screen.getByLabelText('搜索
 afterEach(() => { cleanup(); localStorage.clear() })
 
 it('filters active pending rows across projects and excludes archived reminders', () => {
-  panel()
+  const first = panel()
   const pending = screen.getByRole('button', { name: '待处理 1' })
   fireEvent.click(pending)
   expect(screen.getByText('退款接口')).toBeTruthy()
   expect(screen.queryByText('归档任务')).toBeNull()
-  fireEvent.click(pending)
+  first.unmount()
+  panel()
+  expect(screen.getByText('退款接口')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '待处理 1' }))
   expect(screen.getByTitle('旧项目')).toBeTruthy()
+})
+
+it('restores once on repeated title clicks without navigating after the panel closes', async () => {
+  let finish!: () => void
+  const unarchiveSession = vi.fn(() => new Promise<void>(resolve => { finish = resolve }))
+  const openSession = vi.fn()
+  const view = panel(undefined, { unarchiveSession, openSession })
+  fireEvent.click(screen.getByRole('button', { name: '已归档 1' }))
+  search('归档任务')
+  const title = screen.getByText('归档任务')
+  fireEvent.click(title)
+  fireEvent.click(title)
+  expect(unarchiveSession).toHaveBeenCalledTimes(1)
+  search('')
+  view.unmount()
+  await act(async () => finish())
+  expect(openSession).not.toHaveBeenCalled()
 })
 
 it('archives once and explicitly undoes without opening a session', async () => {

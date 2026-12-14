@@ -40,7 +40,7 @@ The plugin is not published to npm. Releases ship as prebuilt tarballs attached 
 ### From a release tarball (recommended)
 
 1. Open a **published** release and copy its `.tgz` asset URL, for example
-   `https://github.com/FFFengMJL/dsh-workspace-browser/releases/download/v0.7.1/dsh-workspace-browser-0.7.1.tgz`.
+   `https://github.com/FFFengMJL/dsh-workspace-browser/releases/download/v0.8.0/dsh-workspace-browser-0.8.0.tgz`.
    Draft releases expose no downloadable assets, so their URLs only resolve after publication.
 2. Install it into the profile that runs the Web UI:
 
@@ -60,8 +60,8 @@ Optional integrity check before installing:
 ```sh
 curl -fLO <tarball-url>
 curl -fLO <tarball-url>.sha256
-sha256sum -c dsh-workspace-browser-0.7.1.tgz.sha256
-dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.7.1.tgz"
+sha256sum -c dsh-workspace-browser-0.8.0.tgz.sha256
+dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.8.0.tgz"
 ```
 
 ### From a local checkout (development)
@@ -72,7 +72,7 @@ dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.7.1.tgz"
 
 ### Compatibility
 
-Version 0.7.1 targets DSH `0.3.0-rc.1` and admits `>=0.3.0-rc.1 <0.3.1-0`. It uses React 19 from the Host and the separate `uiSession.sessionStatus` service. For DSH `>=0.2.1-rc.5 <0.2.3-0`, use [v0.4.3](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.4.3). Admission does not imply testing of future releases. Automated tests are separate from live GUI verification. The `./client` export requires the DSH module loader.
+Version 0.8.0 targets DSH `0.3.0-rc.1` and admits `>=0.3.0-rc.1 <0.3.1-0`. It uses React 19 from the Host and the separate `uiSession.sessionStatus` service. For DSH `>=0.2.1-rc.5 <0.2.3-0`, use [v0.4.3](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.4.3). Admission does not imply testing of future releases. Automated tests are separate from live GUI verification. The `./client` export requires the DSH module loader.
 
 The client bundle includes `pinyin-pro` 3.29.5 (MIT) for full-pinyin and initials indexing; its copyright and license text are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -86,7 +86,7 @@ The client bundle includes `pinyin-pro` 3.29.5 (MIT) for full-pinyin and initial
 - "Simplify native session tree" shadows the whole native workspace/session area (header, search, list, and its dialogs) through a lower-priority `sidebar.workspaces` registration. While shadowed, the native search and add-workspace shortcuts still belong to the native registration and may target an unmounted view; turn the option off in the plugin panel's settings when you need them or native conversation-content search. It is an optional compact navigation mode, not a complete replacement for the native tree.
 - "Enhance native workspace picker" replaces the picker popover through a lower-priority `conversation.hero.workspace` registration while preserving the native trigger, page, and `onPick` session-transfer semantics. The replacement deliberately does not declare the `conversation.hero.workspace.directoryFlow` child slot: the native picker already declares it, and a second declaration is rejected by the slot registry. Its "Add workspace…" action therefore uses the plugin's existing public directory services (`uiWorkspace.pickDirectory()` / `listDirectory()` and `workspaces.create`), offering the desktop-bridge/Host chooser, manual path entry, and in-app browsing; a refused chooser opens the dialog already loading Host directories. Pinyin uses `pinyin-pro` default readings; there is no polyphonic-combination expansion, typo correction, or path transliteration. Paths match by literal substring. Search reads workspace catalog metadata only and never scans disk or conversation bodies.
 - The compact sidebar records visits without backfilling history. Groups remember collapse state and reveal the selected session on navigation. Clearing a group removes only visible local shortcuts, never sessions. Delegated subagents and archived sessions are omitted; retained shortcuts reappear after unarchiving in the panel.
-- Filters and settings offers a compact workspace list and optional folding of projects without visible active sessions. Pinned projects, searches and archive-inclusive views stay unfolded. Project counts prioritize pending, running, then recently completed active sessions (`completionUnread` is a process-local reminder). Detail searches are independent; going back restores the overview query and scroll position.
+- Use the toolbar for layout and archive filters. Settings can fold projects without visible active sessions. Pinned projects, searches and archive-inclusive views stay unfolded. Project counts prioritize pending, running, then recently completed active sessions (`completionUnread` is a process-local reminder). Detail searches are independent; going back restores the overview query and scroll position.
 
 Workspace pin/hide markers are plugin-owned browser preferences. They do not change native order, registration, or session ownership. Uninstalling the plugin does not clear its browser preference key. Session pin/archive and workspace reorder/rename/delete actions use DSH public services.
 

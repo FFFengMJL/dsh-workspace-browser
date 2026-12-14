@@ -102,6 +102,7 @@ export function QuickSwitch({ workspaces, sessions, visits, status, onWorkspace,
                 <span className="wb-quick-copy"><strong title={row.label}>{row.label}</strong><small title={row.detail}>{row.detail}</small></span>
               </div>
               {row.kind === 'workspace' && onStartSession && <button type="button" className="wb-quick-start"
+                tabIndex={active === i ? 0 : -1}
                 title={`在「${row.label}」中新建会话`} aria-label={`在「${row.label}」中新建会话 · ${row.detail}`}
                 disabled={!!status} onClick={() => { if (!composing.current) onStartSession(row.id) }}>
                 <PlusIcon />

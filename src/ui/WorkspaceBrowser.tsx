@@ -73,6 +73,8 @@ interface ViewState {
  */
 const navigationMemory: ViewState = { workspaceId: null, query: '', scope: 'all', scrollY: 0 }
 
+let rememberedStatus: FocusStatus | null = null
+
 // The panel or an enclosing shell viewport may own the scrollbar.
 function panelScroller(root: HTMLElement): Element {
   for (let node: HTMLElement | null = root; node; node = node.parentElement) {
@@ -110,7 +112,8 @@ export function WorkspaceBrowser({
   const [view, setView] = useState<ViewState>(() => ({ ...navigationMemory }))
   const [busyId, setBusyId] = useState<string | null>(null)
   const actionLock = useRef(false)
-  const [focusStatus, setFocusStatus] = useState<FocusStatus | null>(null)
+  const [focusStatus, setFocusStatus] = useState<FocusStatus | null>(rememberedStatus)
+  React.useLayoutEffect(() => { rememberedStatus = focusStatus }, [focusStatus])
   const [visibleLimit, setVisibleLimit] = useState(view.depth ?? SESSION_PAGE_SIZE)
   const visits = useVisitIds()
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -328,10 +331,18 @@ export function WorkspaceBrowser({
   // The compact sidebar entry is a separate registration, so it asks through
   // the intent module. A request that arrives before this panel mounts is
   // held there and consumed on mount; later ones arrive as an event.
+  const focusRequested = useRef(false)
+  React.useLayoutEffect(() => {
+    if (!focusRequested.current || loading) return
+    focusRequested.current = false
+    rootRef.current?.querySelector<HTMLElement>(focusStatus ? '.wb-summary [aria-pressed=true]' : 'h1')?.focus()
+  }, [view, loading, focusStatus])
   useEffect(() => onWorkspaceRequest(workspaceId => {
+    focusRequested.current = true
     commitView({ workspaceId, query: '', scrollY: 0 })
   }), [view, visibleLimit, idleOpen])
   useEffect(() => onPendingRequest(() => {
+    focusRequested.current = true
     const next: ViewState = { workspaceId: null, scope: 'all', query: '', scrollY: 0, overview: undefined, depth: SESSION_PAGE_SIZE, anchor: undefined }
     Object.assign(navigationMemory, next)
     setView(next)
@@ -352,14 +363,23 @@ export function WorkspaceBrowser({
   }
 
   const openSession = async (id: string) => {
+    if (actionLock.current) return
+    actionLock.current = true
     try {
       // Opening an archived session requires unarchiving first; the host then
       // restores it to its recorded workspace position.
-      if (archivedIds.has(id)) await uiWorkspace.unarchiveSession(id)
+      if (archivedIds.has(id)) {
+        setBusyId(id)
+        await uiWorkspace.unarchiveSession(id)
+      }
+      if (!mountedRef.current) return
       rememberScroll()
       uiWorkspace.openSession(id)
     } catch (error) {
       setNotice({ text: `无法打开会话：${describeError(error)}` })
+    } finally {
+      actionLock.current = false
+      setBusyId(null)
     }
   }
 
@@ -810,7 +830,7 @@ export function WorkspaceBrowser({
       <div className="wb-title-row">
         {details && <button className="wb-back" type="button" onClick={() => commitView({ workspaceId: null, scrollY: 0 })}>← 所有工作区</button>}
         <div className="wb-title">
-          <h1>{details?.title ?? '工作区浏览器'}</h1>
+          <h1 tabIndex={-1}>{details?.title ?? '工作区浏览器'}</h1>
           {details && <p className="wb-path">
             <span title={details.path}><bdi>{details.path}</bdi></span>
             <button type="button" title="复制工作区路径" aria-label="复制工作区路径" onClick={async () => {

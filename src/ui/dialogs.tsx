@@ -35,7 +35,7 @@ export function Dialog({ titleId, title, description, onClose, children, footer,
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const focusable = (): HTMLElement[] => Array.from(
       dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [],
-    )
+    ).filter(item => item.tabIndex >= 0)
     // Focus the first control so keyboard users start inside the dialog; fall
     // back to the dialog itself when it has no focusable child.
     const initial = focusable()[0] ?? dialogRef.current
