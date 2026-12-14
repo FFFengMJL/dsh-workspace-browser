@@ -175,9 +175,9 @@ export function WorkspaceCard({
       <span className="wb-workspace-path" title={workspace.path}><bdi dir="ltr">{workspace.path}</bdi></span>
       <span className="wb-workspace-summary">
         <span className="wb-workspace-count">{sessionCount} 个会话</span>
-        {activity.pending > 0 && <strong>{activity.pending} 待处理</strong>}
-        {activity.running > 0 && <span>{activity.running} 运行中</span>}
-        {activity.completed > 0 && <span>{activity.completed} 刚完成</span>}
+        {activity.pending > 0 && <strong data-status="pending">{activity.pending} 待处理</strong>}
+        {activity.running > 0 && <span data-status="running">{activity.running} 运行中</span>}
+        {activity.completed > 0 && <span data-status="completed">{activity.completed} 刚完成</span>}
       </span>
     </button>
     <div className="wb-workspace-controls">
@@ -314,7 +314,7 @@ export function SessionRow({
         <span className="wb-session-title">{title}</span>
         {session.blank === true && <span className="wb-badge" title="尚未开始对话的新会话">{BLANK_SESSION_HINT}</span>}
         {delegated && <span className="wb-badge" title="由父会话委派创建的子代理会话">子代理</span>}
-        {!archived && stateLabel && <span className="wb-badge wb-badge-live">{stateLabel}</span>}
+        {!archived && stateLabel && <span className="wb-badge wb-badge-live" data-status={badge?.kind === 'approval' || badge?.kind === 'question' ? 'pending' : badge?.kind ?? 'running'}>{stateLabel}</span>}
       </span>
       <span className="wb-session-meta">
         <ActivityTime updatedAt={session.updatedAt} />
@@ -326,13 +326,13 @@ export function SessionRow({
       <button type="button" aria-pressed={pinned} title={pinLabel} aria-label={pinLabel} disabled={busy} onClick={() => onAction('pin')}>
         <PinIcon filled={pinned} /><span>{pinLabel}</span>
       </button>
-      <button type="button" title={archiveLabel} aria-label={archiveLabel} disabled={busy} onClick={() => onAction('archive')}>
+      <button type="button" data-action={archived ? 'restore' : 'archive'} title={archiveLabel} aria-label={archiveLabel} disabled={busy} onClick={() => onAction('archive')}>
         <ArchiveIcon restore={archived} /><span>{archiveLabel}</span>
       </button>
-      <button type="button" title="复制会话 ID" aria-label="复制会话 ID" disabled={busy} onClick={() => onAction('copy')}>
+      <button type="button" data-action="copy" title="复制会话 ID" aria-label="复制会话 ID" disabled={busy} onClick={() => onAction('copy')}>
         <CopyIcon /><span>复制 ID</span>
       </button>
-      <button type="button" title={archived ? '请先取消归档' : locked ? '新会话开始对话后才能分叉' : '分叉会话'} aria-label="分叉会话" disabled={busy || locked || archived} onClick={() => onAction('fork')}>
+      <button type="button" data-action="fork" title={archived ? '请先取消归档' : locked ? '新会话开始对话后才能分叉' : '分叉会话'} aria-label="分叉会话" disabled={busy || locked || archived} onClick={() => onAction('fork')}>
         <ForkIcon /><span>分叉</span>
       </button>
       <button type="button" title={locked ? '新会话开始对话后才能重命名' : '重命名'} aria-label="重命名" disabled={busy || locked} onClick={onRename}>

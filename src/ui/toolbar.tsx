@@ -10,8 +10,12 @@ export const toolbarStyles: string = `
 .wb-header .wb-back::after { content: '/'; margin-left: 10px; }
 .wb-header .wb-path { display: flex; gap: 4px; align-items: center; margin: 2px 0 0; }
 .wb-header .wb-path span { direction: rtl; text-align: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-.wb-head-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
-.wb-head-actions button { display: inline-flex; align-items: center; gap: 5px; margin: 0; white-space: nowrap; padding: 8px 11px; font-size: 14px; }
+.wb-head-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 240px); gap: 8px; margin-left: auto; }
+.wb-head-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; margin: 0; min-height: 36px; white-space: nowrap; padding: 6px; font-size: 14px; line-height: 1.4; font-weight: 600; }
+.wb-head-actions .wb-secondary { background: color-mix(in srgb, var(--wb-accent) 10%, transparent); border-color: color-mix(in srgb, var(--wb-accent) 42%, transparent); }
+.wb-head-actions .wb-secondary svg, .wb-header .wb-filter-toggle > svg:first-child { color: color-mix(in srgb, var(--wb-accent) 72%, currentColor); }
+.wb-head-actions .wb-secondary:hover { background: color-mix(in srgb, var(--wb-accent) 20%, transparent); }
+@container wb-header (max-width: 215px) { .wb-head-actions { grid-template-columns: 1fr; } }
 .wb-header .wb-toolbar { display: flex; flex-wrap: wrap; margin-top: 12px; }
 .wb-header .wb-search { flex: 1 1 180px; }
 .wb-segments { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--wb-border); background: var(--wb-surface); border-radius: 9px; }

@@ -32,7 +32,7 @@ import {
 } from '../logic.js'
 import { SessionRow, WorkspaceCard, type SessionAction } from './cards.js'
 import { AddWorkspaceDialog, ArchiveConfirmDialog, DeleteWorkspaceDialog, HiddenWorkspacesDialog, RenameDialog, WorkspaceRenameDialog } from './dialogs.js'
-import { ChevronDownIcon, CopyIcon, HistoryIcon, SettingsIcon } from './icons.js'
+import { ChevronDownIcon, CopyIcon, HistoryIcon, PlusIcon, SettingsIcon } from './icons.js'
 import { consumeAddWorkspaceIntent, onAddWorkspaceRequest, onWorkspaceRequest, onPendingRequest } from './intents.js'
 import { QuickSwitch } from './QuickSwitch.js'
 import { updateBrowserPreferences, useBrowserPreferences } from './preferences.js'
@@ -786,10 +786,6 @@ export function WorkspaceBrowser({
   return <main ref={rootRef} className="wb-root" data-compact={preferences.compactWorkspaces}>
     <style>{styles}</style>
     <style>{`
-      .wb-summary { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:16px; font-size:13px; font-variant-numeric:tabular-nums }
-      .wb-summary span { margin-right:6px; color:var(--wb-muted) }
-      .wb-summary .wb-secondary { padding:5px 10px; font-size:13px; border-radius:16px }
-      .wb-summary button[aria-pressed=true] { border-color:var(--wb-accent); background:color-mix(in srgb,var(--wb-accent) 16%,transparent) }
       .wb-notice:has(.wb-undo) { position:fixed; bottom:20px; inset-inline:12px; z-index:12; max-width:max-content; background:Canvas; color:CanvasText; box-shadow:0 5px 20px #0003 }
       .wb-notice .wb-undo { font-weight:600; text-decoration:underline; white-space:nowrap }
     `}</style>
@@ -832,8 +828,8 @@ export function WorkspaceBrowser({
         <div className="wb-head-actions">
           <button type="button" className="wb-secondary" aria-haspopup="dialog" title="查看最近打开的会话，或搜索工作区与会话"
             onClick={() => setSwitching(true)}><HistoryIcon /> 最近打开</button>
-          {details && <button className="wb-primary" type="button" onClick={() => startSession(details.workspaceId)}>＋ 新会话</button>}
-          {!details && <button className="wb-primary" type="button" onClick={beginAddWorkspace}>＋ 添加工作区</button>}
+          {details && <button className="wb-primary" type="button" onClick={() => startSession(details.workspaceId)}><PlusIcon />新会话</button>}
+          {!details && <button className="wb-primary" type="button" onClick={beginAddWorkspace}><PlusIcon />添加工作区</button>}
         </div>
       </div>
 
@@ -950,7 +946,7 @@ export function WorkspaceBrowser({
     {!details && !switchStatus && <div className="wb-container wb-summary" role="group" aria-label="未归档会话状态">
       <span>{visibleWorkspaces.length} 个工作区 · {activeIds.length} 个未归档会话</span>
       {(['pending', 'running', 'completed'] as const).map(key => <button type="button" key={key}
-        className="wb-secondary" aria-pressed={focusStatus === key}
+        className="wb-secondary" data-status={key} aria-pressed={focusStatus === key}
         onClick={() => { setFocusStatus(focusStatus === key ? null : key); setVisibleLimit(SESSION_PAGE_SIZE) }}>
         {labels[key]} {buckets[key].length}
       </button>)}

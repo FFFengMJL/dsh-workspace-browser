@@ -294,7 +294,21 @@ export const styles: string = `
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.wb-workspace-summary strong { color: color-mix(in srgb, #e59822 65%, currentColor); }
+.wb-root [data-status=pending] { --wb-tone: #df951b; }
+.wb-root [data-status=running] { --wb-tone: #16ae79; }
+.wb-root [data-status=completed] { --wb-tone: #588afa; }
+.wb-workspace-summary [data-status] { color: color-mix(in srgb, var(--wb-tone) 60%, currentColor); }
+.wb-summary { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:16px; font-size:13px; font-variant-numeric:tabular-nums; }
+.wb-summary span { margin-right:6px; color:var(--wb-muted); }
+.wb-summary .wb-secondary, .wb-root .wb-badge-live {
+  display:inline-flex; gap:6px; align-items:center; margin:0; color:inherit;
+  border-color:color-mix(in srgb,var(--wb-tone) 44%,transparent);
+  background:color-mix(in srgb,var(--wb-tone) 10%,transparent);
+}
+.wb-summary .wb-secondary { padding:5px 10px; font-size:13px; border-radius:16px; }
+.wb-summary button::before, .wb-badge-live::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--wb-tone); }
+.wb-summary button:is(:hover,[aria-pressed=true]) { background:color-mix(in srgb,var(--wb-tone) 22%,transparent); }
+.wb-summary button[aria-pressed=true] { border-color:var(--wb-tone); box-shadow:inset 0 0 0 1px var(--wb-tone); font-weight:650; }
 .wb-idle > summary { padding: 14px 0; cursor: pointer; font-size: 13px; }
 .wb-root[data-compact=true] .wb-grid {
   container: wb-list / inline-size;
@@ -510,7 +524,10 @@ export const styles: string = `
   color: var(--wb-muted);
   white-space: nowrap;
 }
-.wb-badge-live { color: #3ecf8e; border-color: color-mix(in srgb, #3ecf8e 45%, transparent); }
+.wb-session-actions button[data-action=archive] svg { color:color-mix(in srgb,#df951b 75%,currentColor); }
+.wb-session-actions button[data-action=restore] svg { color:color-mix(in srgb,#16ae79 75%,currentColor); }
+.wb-session-actions button[data-action=fork]:enabled svg { color:color-mix(in srgb,#996bea 72%,currentColor); }
+.wb-session-actions button[data-action=copy] svg, .wb-workspace-controls .wb-card-session svg { color:color-mix(in srgb,var(--wb-accent) 72%,currentColor); }
 
 /* ---- Feedback --------------------------------------------------------- */
 .wb-empty {

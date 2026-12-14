@@ -53,11 +53,11 @@ export const sidebarGroupStyles = `
 .wb-sidebar-group-toggle { flex: 0 0 24px; }
 .wb-sidebar-group-toggle:hover, button.wb-group-label:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
 .wb-sidebar-group-toggle:focus-visible, button.wb-group-label:focus-visible { outline-offset: -2px; }
-.wb-sidebar-group-title .wb-group-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.wb-sidebar-group-title .wb-group-label { flex: 1 1 0; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 button.wb-group-label:hover { text-decoration: underline; }
 .wb-sidebar-group-toggle[aria-expanded=false] svg { transform: rotate(-90deg); }
 .wb-sidebar-group-toggle svg { flex: none; }
-.wb-sidebar-group-title .wb-group-count { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.wb-sidebar-group-title .wb-group-count { flex: 0 0 3ch; text-align: right; font-variant-numeric: tabular-nums; }
 .wb-sidebar-group:hover .wb-group-clear,
 .wb-sidebar-group:focus-within .wb-group-clear { opacity: 1; }
 @media (hover: none) { .wb-sidebar-group .wb-group-clear { opacity: 1; } }
