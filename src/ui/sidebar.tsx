@@ -483,7 +483,7 @@ export function CompactSidebarEntry({
           <button type="button" role="menuitem" onClick={() => run(() => fold(groups.map(g => groupKey(g.workspaceId)), false))}><ArrowDownIcon />全部展开</button>
           <div role="separator" />
           <button type="button" role="menuitem" disabled={!others.length} onClick={() => run(() => clear(others, '移除当前会话以外的全部未归档快捷入口，含限额隐藏项'))}><CloseIcon />移除其他快捷入口</button>
-          <button type="button" role="menuitem" disabled={!past.length} onClick={() => run(() => clear(past, '清理归档快捷记录，恢复归档后不再自动显示'))}><TrashIcon />清理归档快捷记录</button>
+          <button type="button" role="menuitem" disabled={!past.length} onClick={() => run(() => clear(past, '清理归档快捷记录，取消归档后不再自动显示'))}><TrashIcon />清理归档快捷记录</button>
         </>}</CardMenu>
       </div>
       {groups.length === 0 && <p className="wb-sidebar-empty">进入会话后会显示在这里</p>}

@@ -269,7 +269,7 @@ export function SessionRow({
   const locked = sessionRowActionsLocked(session)
   const stateLabel = badge ? (badge.kind === 'idle' ? '' : badge.label) : session.running ? '运行中' : ''
   return <article className={session.blank === true ? 'wb-session wb-session-blank' : 'wb-session'} data-archived={archived}>
-    <button className="wb-session-open" type="button" onClick={onOpen} title={archived ? `恢复并打开：${title}` : session.displayTitle}>
+    <button className="wb-session-open" type="button" onClick={onOpen} title={archived ? `取消归档并打开：${title}` : session.displayTitle}>
       <span className="wb-session-heading">
         {archived && <span className="wb-badge wb-badge-archived">已归档</span>}
         <span className="wb-session-title">{title}</span>
@@ -285,9 +285,9 @@ export function SessionRow({
     </button>
     <div className="wb-session-actions" aria-label="会话操作">
       <button type="button" className="wb-icon-button" aria-pressed={pinned} title={pinned ? '取消置顶' : '置顶'} aria-label={pinned ? '取消置顶' : '置顶'} disabled={busy} onClick={() => onAction('pin')}><PinIcon filled={pinned} /></button>
-      <button type="button" disabled={busy} onClick={() => onAction('archive')}>{archived ? '恢复归档' : '归档'}</button>
+      <button type="button" disabled={busy} onClick={() => onAction('archive')}>{archived ? '取消归档' : '归档'}</button>
       <button type="button" disabled={busy} onClick={() => onAction('copy')}>复制会话 ID</button>
-      <button type="button" title={archived ? '请先恢复归档' : locked ? '新会话开始对话后才能分叉' : undefined} disabled={busy || locked || archived} onClick={() => onAction('fork')}>分叉会话</button>
+      <button type="button" title={archived ? '请先取消归档' : locked ? '新会话开始对话后才能分叉' : undefined} disabled={busy || locked || archived} onClick={() => onAction('fork')}>分叉会话</button>
       <button type="button" title={locked ? '新会话开始对话后才能重命名' : undefined} disabled={busy || locked} onClick={onRename}>重命名</button>
     </div>
   </article>

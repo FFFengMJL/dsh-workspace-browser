@@ -27,7 +27,7 @@ it('marks archives in the heading, suppresses stale activity and offers restore'
   expect(screen.getByText('已归档').closest('.wb-session-heading')).toBeTruthy()
   expect(screen.queryByText('运行中')).toBeNull()
   expect(button('分叉会话').disabled).toBe(true)
-  fireEvent.click(button('恢复归档'))
+  fireEvent.click(button('取消归档'))
   expect(onAction).toHaveBeenCalledWith('archive')
 })
 
