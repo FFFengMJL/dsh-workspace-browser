@@ -301,7 +301,10 @@ export const styles: string = `
   gap: 4px;
 }
 .wb-root[data-compact=true] .wb-workspace { --wb-card-padding: 8px; border-radius: 9px; }
-@container wb-list (min-width: 440px) {
+.wb-root[data-compact=true] .wb-workspace-controls { flex-wrap: wrap; }
+.wb-root[data-compact=true] .wb-controls-spacer { display: none; }
+.wb-workspace-controls .wb-danger-link { margin-inline-start: 6px; }
+@container wb-list (min-width: 610px) {
   .wb-root .wb-workspace { flex-direction: row; align-items: center; }
   .wb-root .wb-workspace-controls { margin: 0; padding: 6px; flex: none; }
   .wb-root .wb-workspace-open {
@@ -429,7 +432,7 @@ export const styles: string = `
 .wb-ungrouped { margin-top: 26px; }
 
 /* ---- Sessions --------------------------------------------------------- */
-.wb-session-list { display: grid; gap: 8px; }
+.wb-session-list { display: grid; gap: 8px; container: wb-sessions / inline-size; }
 .wb-session {
   display: flex;
   align-items: center;
@@ -468,6 +471,20 @@ export const styles: string = `
 }
 .wb-session-title { font-size: 13.5px; }
 .wb-session-actions { flex: 0 0 auto; padding: 0 10px 0 0; align-items: center; }
+.wb-session-actions > button { min-height: 30px; white-space: nowrap; }
+@container wb-sessions (max-width: 640px) {
+  .wb-session { flex-direction: column; align-items: stretch; }
+  .wb-session .wb-session-actions { padding: 0 8px 8px; }
+}
+.wb-session[data-archived=true] {
+  background: color-mix(in srgb, currentColor 2%, transparent);
+  box-shadow: inset 3px 0 color-mix(in srgb, currentColor 38%, transparent);
+}
+.wb-session[data-archived=true] .wb-session-title { font-weight: 500; opacity: .8; }
+.wb-session .wb-badge-archived {
+  color: inherit; background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 12px; padding: 2px 8px; border-radius: 5px;
+}
 /* A provisional session is not history yet: dashed edge instead of a solid
    card, and the title reads lighter than a real conversation title. */
 .wb-session-blank {

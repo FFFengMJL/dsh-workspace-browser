@@ -15,6 +15,7 @@ export type SessionAction = 'pin' | 'archive' | 'fork' | 'copy'
 
 export interface WorkspaceCardProps {
   workspace: WorkspaceRecord
+  singleColumn: boolean
   /** Sessions currently visible under the active filters (not the raw total). */
   sessionCount: number
   activity: { pending: number; running: number; completed: number }
@@ -161,7 +162,7 @@ export function CardMenu({ label, disabled, children, floating = false }: {
 }
 
 export function WorkspaceCard({
-  workspace, sessionCount, activity, pinned, manualOrder, canMoveUp, canMoveDown,
+  workspace, singleColumn, sessionCount, activity, pinned, manualOrder, canMoveUp, canMoveDown,
   onOpen, onTogglePin, onHide, onMove, onRename, onDelete, onStartSession,
 }: WorkspaceCardProps): React.JSX.Element {
   const moveHint = manualOrder ? undefined : '切换到“手动顺序”后可调整顺序'
@@ -193,7 +194,13 @@ export function WorkspaceCard({
         <span>新会话</span>
       </button>
       <span className="wb-controls-spacer" />
-      <CardMenu label={workspace.title}>{run => <>
+      {singleColumn ? <>
+        <button type="button" className="wb-icon-button" title="隐藏工作区" aria-label="隐藏工作区" onClick={onHide}><EyeOffIcon /></button>
+        <button type="button" className="wb-icon-button" title="重命名工作区" aria-label="重命名工作区" onClick={onRename}><PencilIcon /></button>
+        <button type="button" className="wb-icon-button" title={moveHint ?? (canMoveUp ? '上移' : '已经是第一个工作区')} aria-label="上移" disabled={moveUpDisabled} onClick={() => onMove(-1)}><ArrowUpIcon /></button>
+        <button type="button" className="wb-icon-button" title={moveHint ?? (canMoveDown ? '下移' : '已经是最后一个工作区')} aria-label="下移" disabled={moveDownDisabled} onClick={() => onMove(1)}><ArrowDownIcon /></button>
+        <button type="button" className="wb-icon-button wb-danger-link" title="删除工作区（仅移除注册）" aria-label="删除工作区" onClick={onDelete}><TrashIcon /></button>
+      </> : <CardMenu label={workspace.title}>{run => <>
         <button type="button" role="menuitem" className="wb-menu-item" onClick={() => run(onHide)}>
           <EyeOffIcon /><span>隐藏</span>
         </button>
@@ -225,7 +232,7 @@ export function WorkspaceCard({
           <TrashIcon /><span>删除工作区</span>
         </button>
         {!manualOrder && <p className="wb-menu-note">切换为“手动顺序”后可上下移动。</p>}
-      </>}</CardMenu>
+      </>}</CardMenu>}
     </div>
   </article>
 }
@@ -261,29 +268,27 @@ export function SessionRow({
   // two controls stay off; opening it is exactly how the user resumes the draft.
   const locked = sessionRowActionsLocked(session)
   const stateLabel = badge ? (badge.kind === 'idle' ? '' : badge.label) : session.running ? '运行中' : ''
-  return <article className={session.blank === true ? 'wb-session wb-session-blank' : 'wb-session'}>
-    <button className="wb-session-open" type="button" onClick={onOpen} title={session.displayTitle}>
+  return <article className={session.blank === true ? 'wb-session wb-session-blank' : 'wb-session'} data-archived={archived}>
+    <button className="wb-session-open" type="button" onClick={onOpen} title={archived ? `恢复并打开：${title}` : session.displayTitle}>
       <span className="wb-session-heading">
+        {archived && <span className="wb-badge wb-badge-archived">已归档</span>}
         <span className="wb-session-title">{title}</span>
         {session.blank === true && <span className="wb-badge" title="尚未开始对话的新会话">{BLANK_SESSION_HINT}</span>}
         {delegated && <span className="wb-badge" title="由父会话委派创建的子代理会话">子代理</span>}
-        {stateLabel && <span className="wb-badge wb-badge-live">{stateLabel}</span>}
+        {!archived && stateLabel && <span className="wb-badge wb-badge-live">{stateLabel}</span>}
       </span>
       <span className="wb-session-meta">
         {session.updatedAt ? new Date(session.updatedAt).toLocaleString() : '时间未知'}
-        {pinned ? ' · 已置顶' : ''}{archived ? ' · 已归档' : ''}
+        {pinned ? ' · 已置顶' : ''}
         {delegated && parentLabel ? ` · 父会话 ${parentLabel}` : ''}
       </span>
     </button>
     <div className="wb-session-actions" aria-label="会话操作">
       <button type="button" className="wb-icon-button" aria-pressed={pinned} title={pinned ? '取消置顶' : '置顶'} aria-label={pinned ? '取消置顶' : '置顶'} disabled={busy} onClick={() => onAction('pin')}><PinIcon filled={pinned} /></button>
-      <CardMenu label={title} disabled={busy}>{run => <>
-        <button type="button" role="menuitem" className="wb-menu-item" title={locked ? '新会话开始对话后才能重命名' : undefined} disabled={locked} onClick={() => run(onRename)}>重命名</button>
-        <button type="button" role="menuitem" className="wb-menu-item" title={locked ? '新会话开始对话后才能分叉' : undefined} disabled={locked || archived} onClick={() => run(() => onAction('fork'))}>分叉会话</button>
-        <button type="button" role="menuitem" className="wb-menu-item" onClick={() => run(() => onAction('copy'))}>复制会话 ID</button>
-        <div className="wb-menu-separator" role="separator" />
-        <button type="button" role="menuitem" className="wb-menu-item" onClick={() => run(() => onAction('archive'))}>{archived ? '恢复归档' : '归档'}</button>
-      </>}</CardMenu>
+      <button type="button" disabled={busy} onClick={() => onAction('archive')}>{archived ? '恢复归档' : '归档'}</button>
+      <button type="button" disabled={busy} onClick={() => onAction('copy')}>复制会话 ID</button>
+      <button type="button" title={archived ? '请先恢复归档' : locked ? '新会话开始对话后才能分叉' : undefined} disabled={busy || locked || archived} onClick={() => onAction('fork')}>分叉会话</button>
+      <button type="button" title={locked ? '新会话开始对话后才能重命名' : undefined} disabled={busy || locked} onClick={onRename}>重命名</button>
     </div>
   </article>
 }

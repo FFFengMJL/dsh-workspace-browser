@@ -102,7 +102,12 @@ it('summarizes 28 active sessions across 24 workspaces and folds only idle, unpi
   expect(screen.getByText('8 个会话')).toBeTruthy()
   for (const label of ['1 待处理', '1 运行中', '1 刚完成']) expect(screen.getByText(label)).toBeTruthy()
   fireEvent.click(screen.getByText('筛选与设置'))
-  fireEvent.click(screen.getByLabelText('紧凑工作区列表'))
+  expect(screen.getByLabelText('项目0 的更多操作')).toBeTruthy()
+  fireEvent.click(screen.getByLabelText('单列工作区列表'))
+  expect(screen.queryByLabelText('项目0 的更多操作')).toBeNull()
+  const card = screen.getByText('项目0').closest('article')!
+  expect(card.querySelectorAll('button')).toHaveLength(8)
+  expect(card.querySelector('button[aria-label="上移"]')?.hasAttribute('disabled')).toBe(true)
   fireEvent.click(screen.getByLabelText('收起暂无可见未归档会话的工作区'))
   expect(screen.getByRole('main').dataset.compact).toBe('true')
   const idle = screen.getByText('暂无可见未归档会话（3）').closest('details')!

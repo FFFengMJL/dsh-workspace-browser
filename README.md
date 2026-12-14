@@ -21,11 +21,11 @@ For example, **星空笔记** matches `星空`, `xingkong` or `xkbj` in Recently
 
 Both native UI replacements are **off by default**. For a busy sidebar, try these settings:
 
-- **紧凑工作区列表**: use compact rows instead of cards. Optionally fold projects with no visible unarchived sessions. Pinned projects stay visible.
+- **单列工作区列表**: show all workspace actions on a single-column list. Turn it off for a card grid with an overflow menu. Optionally fold projects with no visible unarchived sessions. Pinned projects stay visible.
 - **最近访问**: order projects by session visits. Choose **最近活动** instead to follow background updates, or use name or manual order.
 - **侧栏快捷入口**: start with the most recent 10 shortcuts. Current, pinned, running and pending sessions can exceed this limit. Choose 15, 20 or manual (default, unlimited) at any time without losing history.
 
-Removing shortcuts never closes or deletes sessions. Archived shortcuts disappear and return on restore unless explicitly cleared. Use the session row's **…** menu to rename, fork, copy an ID, archive or restore. To organize the overview, group by parent folder, pin or hide projects, or switch to a flat session list.
+Removing shortcuts never closes or deletes sessions. Archived shortcuts disappear and return on restore unless explicitly cleared. Pin, archive or restore, copy ID, fork and rename are available directly on each session row. Archived rows carry an **已归档** badge; opening one restores it first. To organize the overview, group by parent folder, pin or hide projects, or switch to a flat session list.
 
 ## Install
 

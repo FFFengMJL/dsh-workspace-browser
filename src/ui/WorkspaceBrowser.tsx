@@ -641,6 +641,7 @@ export function WorkspaceBrowser({
     return <WorkspaceCard
       key={workspace.workspaceId}
       workspace={workspace}
+      singleColumn={preferences.compactWorkspaces}
       sessionCount={rows.length}
       activity={activity}
       pinned={pinnedWorkspaceIds.has(workspace.workspaceId)}
@@ -858,7 +859,7 @@ export function WorkspaceBrowser({
           <h3>插件设置</h3>
           <label className="wb-toggle">
             <input type="checkbox" checked={preferences.compactWorkspaces}
-              onChange={event => updatePreferences({ compactWorkspaces: event.target.checked })} />紧凑工作区列表
+              onChange={event => updatePreferences({ compactWorkspaces: event.target.checked })} />单列工作区列表
           </label>
           <label className="wb-toggle">
             <input type="checkbox" checked={preferences.foldIdleWorkspaces}
