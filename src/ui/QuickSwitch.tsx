@@ -3,7 +3,7 @@ import type { SessionRecord, WorkspaceRecord } from '../logic.js'
 import { buildQuickIndex, quickResults } from '../quickSearch.js'
 import { moveActiveIndex } from '../workspaceSearch.js'
 import { Dialog } from './dialogs.js'
-import { FolderIcon, HistoryIcon } from './icons.js'
+import { FolderIcon, HistoryIcon, PlusIcon } from './icons.js'
 
 interface QuickSwitchProps {
   workspaces: readonly WorkspaceRecord[]
@@ -11,6 +11,7 @@ interface QuickSwitchProps {
   visits: readonly string[]
   status?: string
   onWorkspace(id: string): void
+  onStartSession?(workspaceId: string): void
   onSession(id: string): void
   onClose(): void
 }
@@ -18,7 +19,10 @@ interface QuickSwitchProps {
 const styles = `
 .wb-quick-search { width:100%; padding:12px; margin:6px 0 10px; border-radius:10px; border:1px solid var(--wb-border); background:var(--wb-surface); color:inherit; font:inherit }
 .wb-quick-list { overflow:auto; overscroll-behavior:contain; max-height:45vh; margin:0 -6px; padding:0 6px; scrollbar-width:thin }
-.wb-quick-list [role=option] { display:flex; align-items:center; gap:10px; padding:10px; border-radius:10px; cursor:pointer }
+.wb-quick-row { display:flex; align-items:center; gap:6px }
+.wb-quick-row .wb-quick-start { display:grid; place-items:center; flex:none; width:34px; height:34px; border-radius:9px; background:var(--wb-surface); border:1px solid var(--wb-border); cursor:pointer }
+.wb-quick-row .wb-quick-start:is(:hover,:focus-visible):enabled { border-color:var(--wb-accent); background:color-mix(in srgb,var(--wb-accent) 12%,transparent) }
+.wb-quick-list [role=option] { display:flex; flex:1; min-width:0; align-items:center; gap:10px; padding:10px; border-radius:10px; cursor:pointer }
 .wb-quick-list [role=option]:hover { background:var(--wb-surface) }
 .wb-quick-list [aria-selected=true] { background:color-mix(in srgb,var(--wb-accent) 13%,transparent); box-shadow:inset 3px 0 var(--wb-accent) }
 .wb-quick-list svg { flex:none; color:var(--wb-accent) }
@@ -32,7 +36,7 @@ const styles = `
 @media(max-width:440px){ .wb-quick-hint { display:none } }
 `
 
-export function QuickSwitch({ workspaces, sessions, visits, status, onWorkspace, onSession, onClose }: QuickSwitchProps): React.JSX.Element {
+export function QuickSwitch({ workspaces, sessions, visits, status, onWorkspace, onStartSession, onSession, onClose }: QuickSwitchProps): React.JSX.Element {
   const uid = useId()
   const [query, setQuery] = useState('')
   const index = useMemo(() => buildQuickIndex(workspaces, sessions), [workspaces, sessions])
@@ -89,12 +93,19 @@ export function QuickSwitch({ workspaces, sessions, visits, status, onWorkspace,
           <div className="wb-quick-heading" aria-hidden="true"><strong>{label}</strong><span>{rows.length} 项</span></div>
           {rows.map((row, offset) => {
             const i = start + offset
-            return <div key={row.key} id={`${uid}-${i}`} role="option" aria-selected={active === i}
-        onMouseDown={event => event.preventDefault()} onClick={() => choose(i)}>
-        {row.kind === 'workspace' ? <FolderIcon /> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-          <path d="M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-5 3v-5a4 4 0 0 1-1-2V8a4 4 0 0 1 4-4Z" />
-        </svg>}
-        <span className="wb-quick-copy"><strong title={row.label}>{row.label}</strong><small title={row.detail}>{row.detail}</small></span>
+            return <div key={row.key} className="wb-quick-row">
+              <div id={`${uid}-${i}`} role="option" aria-selected={active === i}
+                onMouseDown={event => event.preventDefault()} onClick={() => choose(i)}>
+                {row.kind === 'workspace' ? <FolderIcon /> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <path d="M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-5 3v-5a4 4 0 0 1-1-2V8a4 4 0 0 1 4-4Z" />
+                </svg>}
+                <span className="wb-quick-copy"><strong title={row.label}>{row.label}</strong><small title={row.detail}>{row.detail}</small></span>
+              </div>
+              {row.kind === 'workspace' && onStartSession && <button type="button" className="wb-quick-start"
+                title={`在「${row.label}」中新建会话`} aria-label={`在「${row.label}」中新建会话 · ${row.detail}`}
+                disabled={!!status} onClick={() => { if (!composing.current) onStartSession(row.id) }}>
+                <PlusIcon />
+              </button>}
             </div>
           })}
         </div>

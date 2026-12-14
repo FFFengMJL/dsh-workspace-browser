@@ -15,6 +15,7 @@ import { COLLAPSED_GROUPS_KEY } from '../src/ui/sidebarGroups.js'
 import { badgeFor } from '../src/ui/badges.js'
 import { VISITS_KEY } from '../src/ui/visits.js'
 import { PANEL_ID } from '../src/panel.js'
+import { onPendingRequest, onWorkspaceRequest } from '../src/ui/intents.js'
 import { BROWSER_PREFERENCES_KEY, OPENED_SESSIONS_KEY } from '../src/logic.js'
 import type { PluginRuntime, SessionMenuTarget, Source, UseContextMenu } from '../src/ui/runtime.js'
 
@@ -41,6 +42,38 @@ const session: SessionRecord = {
 afterEach(() => {
   cleanup()
   localStorage.removeItem(COLLAPSED_GROUPS_KEY)
+})
+
+it('keeps workspace navigation separate from folding and creation', () => {
+  const { startSession, selectPanel } = renderSidebar({ items: [workspace], opened: ['s1'] })
+  fireEvent.click(screen.getByLabelText(/折叠「Alpha」/))
+  expect(selectPanel).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('Alpha'))
+  expect(selectPanel).toHaveBeenCalledWith(PANEL_ID)
+  const detail = vi.fn()
+  onWorkspaceRequest(detail)()
+  expect(detail).toHaveBeenCalledWith('w1')
+  expect(startSession).not.toHaveBeenCalled()
+  expect(screen.queryByText('Session')).toBeNull()
+})
+
+it('counts pending outside shortcuts but not archived, hidden, blank or delegated rows', () => {
+  localStorage.setItem(BROWSER_PREFERENCES_KEY, JSON.stringify({ schemaVersion: 1, hiddenWorkspaceIds: ['w1'] }))
+  try {
+    const { props, rerender, selectPanel } = renderSidebar({ items: [workspace], opened: [], archived: ['archived'] })
+    expect(screen.queryByLabelText(/待处理会话/)).toBeNull()
+    const ids = ['s1', 'archived', 'child', 'blank', 'other']
+    const byId = Object.fromEntries(ids.map(id => [id, { ...session, id, retainedBy: {}, blank: id === 'blank', origin: id === 'child' ? 'subagent' : undefined }]))
+    const statuses = new Map()
+    for (const id of ids) statuses.set(id, { pendingInteraction: { kind: 'question' } })
+    rerender(<CompactSidebarEntry {...props} sessions={source({ ids, byId, phase: 'ready' })} sessionStatus={source(statuses)} />)
+    fireEvent.click(screen.getByLabelText('查看 1 个待处理会话'))
+    expect(selectPanel).toHaveBeenCalledWith(PANEL_ID)
+    const pending = vi.fn()
+    onPendingRequest(pending)()
+    onPendingRequest(pending)()
+    expect(pending).toHaveBeenCalledOnce()
+  } finally { localStorage.removeItem(BROWSER_PREFERENCES_KEY) }
 })
 
 function renderSidebar(options: {
@@ -195,7 +228,7 @@ describe('compact sidebar group action', () => {
   it('merges queued sibling folds and applies remote changes without writing back', () => {
     renderSidebar({ items: [workspace], opened: ['s1'] })
     localStorage.setItem(COLLAPSED_GROUPS_KEY, '["workspace:w2"]')
-    fireEvent.click(screen.getByText('Alpha'))
+    fireEvent.click(screen.getByLabelText(/折叠「Alpha」/))
     expect(JSON.parse(localStorage.getItem(COLLAPSED_GROUPS_KEY)!)).toEqual(['workspace:w2', 'workspace:w1'])
     localStorage.removeItem(COLLAPSED_GROUPS_KEY)
     fireEvent(window, new StorageEvent('storage', { key: COLLAPSED_GROUPS_KEY }))
@@ -303,7 +336,7 @@ describe('compact sidebar session menu', () => {
     const options = { items: [workspace], opened: ['s1'] }
     localStorage.setItem(COLLAPSED_GROUPS_KEY, 'not JSON')
     const first = renderSidebar(options)
-    fireEvent.click(screen.getByText('Alpha'))
+    fireEvent.click(screen.getByLabelText(/折叠「Alpha」/))
     first.unmount()
     const { props, rerender } = renderSidebar(options)
     expect(screen.queryByText('Session')).toBeNull()
@@ -319,7 +352,7 @@ describe('compact sidebar session menu', () => {
       list.scrollTop = 0
       rerender(<CompactSidebarEntry {...props} sessions={active} sessionStatus={source(new Map())} />)
       expect(list.scrollTop).toBe(0)
-      fireEvent.click(screen.getByText('Alpha'))
+      fireEvent.click(screen.getByLabelText(/折叠「Alpha」/))
       expect(screen.queryByText('Session')).toBeNull()
     } finally {
       rect.mockRestore()

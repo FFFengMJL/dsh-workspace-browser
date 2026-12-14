@@ -6,6 +6,34 @@ import { QuickSwitch } from '../src/ui/QuickSwitch.js'
 
 afterEach(cleanup)
 
+it('starts a session only through the separate project button, never through result selection', () => {
+  const props = fixture()
+  const onStartSession = vi.fn()
+  render(<QuickSwitch {...props} onStartSession={onStartSession} />)
+  expect(screen.getAllByRole('button', { name: /新建会话/ })).toHaveLength(2)
+  const box = screen.getByRole('combobox')
+  fireEvent.change(box, { target: { value: 'zfpt' } })
+  const add = screen.getByRole('button', { name: /新建会话.*north/ })
+  expect(add.closest('[role=option]')).toBeNull()
+  fireEvent.keyDown(box, { key: 'Enter' })
+  expect(props.onWorkspace).toHaveBeenCalledWith('north')
+  expect(onStartSession).not.toHaveBeenCalled()
+  fireEvent.click(add)
+  expect(onStartSession.mock.calls).toEqual([['north']])
+  expect(props.onWorkspace).toHaveBeenCalledOnce()
+  expect(props.onSession).not.toHaveBeenCalled()
+  expect(props.onClose).not.toHaveBeenCalled()
+  fireEvent.change(box, { target: { value: '退款' } })
+  expect(screen.queryByRole('button', { name: /新建会话/ })).toBeNull()
+})
+
+it('disables creation until the workspace catalog is available', () => {
+  const onStartSession = vi.fn()
+  render(<QuickSwitch {...fixture()} status="正在加载" onStartSession={onStartSession} />)
+  fireEvent.click(screen.getByRole('button', { name: /新建会话.*south/ }))
+  expect(onStartSession).not.toHaveBeenCalled()
+})
+
 it('deduplicates visited projects and searches outside history until the query clears', () => {
   const props = fixture()
   props.workspaces[1].sessionIds.push('extra')

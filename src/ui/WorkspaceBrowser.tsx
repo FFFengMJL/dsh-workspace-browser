@@ -24,7 +24,6 @@ import {
   workspaceMoveAnchor,
   workspacePathProblem,
   workspaceTitleProblem,
-  type ArchivedFilter,
   type SearchScope,
   type SessionOrder,
   type WorkspaceGroupBy,
@@ -33,14 +32,15 @@ import {
 } from '../logic.js'
 import { SessionRow, WorkspaceCard, type SessionAction } from './cards.js'
 import { AddWorkspaceDialog, ArchiveConfirmDialog, DeleteWorkspaceDialog, HiddenWorkspacesDialog, RenameDialog, WorkspaceRenameDialog } from './dialogs.js'
-import { ChevronDownIcon, HistoryIcon, SettingsIcon } from './icons.js'
-import { consumeAddWorkspaceIntent, onAddWorkspaceRequest, onWorkspaceRequest } from './intents.js'
+import { ChevronDownIcon, CopyIcon, HistoryIcon, SettingsIcon } from './icons.js'
+import { consumeAddWorkspaceIntent, onAddWorkspaceRequest, onWorkspaceRequest, onPendingRequest } from './intents.js'
 import { QuickSwitch } from './QuickSwitch.js'
 import { updateBrowserPreferences, useBrowserPreferences } from './preferences.js'
 import { useVisitIds } from './visits.js'
-import { badgeFor } from './badges.js'
+import { badgeFor, statusBuckets, type FocusStatus } from './badges.js'
 import { readSessionSelection, useSource, workspaceFailureMessage, chooserFallbackMessage, type BrowserServices, type HostSessionRow } from './runtime.js'
 import { styles } from './styles.js'
+import { ArchiveSegments, LayoutSegments, toolbarStyles } from './toolbar.js'
 
 /** Session rows rendered before the "load more" control appears. */
 const SESSION_PAGE_SIZE = 80
@@ -85,6 +85,7 @@ function panelScroller(root: HTMLElement): Element {
 
 interface Notice {
   text: string
+  undoArchive?: string
   /** Set after a successful fork so the notice can offer to open the child. */
   forkedId?: string
 }
@@ -108,6 +109,8 @@ export function WorkspaceBrowser({
 
   const [view, setView] = useState<ViewState>(() => ({ ...navigationMemory }))
   const [busyId, setBusyId] = useState<string | null>(null)
+  const actionLock = useRef(false)
+  const [focusStatus, setFocusStatus] = useState<FocusStatus | null>(null)
   const [visibleLimit, setVisibleLimit] = useState(view.depth ?? SESSION_PAGE_SIZE)
   const visits = useVisitIds()
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -248,12 +251,17 @@ export function WorkspaceBrowser({
   // Switching must never unarchive a session or expose a hidden project.
   const switchStatus = workspaceSnapshot.state === 'error' ? '工作区加载失败，暂时无法切换会话'
     : workspaceSnapshot.phase !== 'ready' || sessionSnapshot.phase !== 'ready' ? '正在加载工作区和会话…' : ''
-  const switchRows = useMemo(() => switching && !switchStatus ? filterSessionIds({
+  const activeIds = useMemo(() => !switchStatus ? filterSessionIds({
     ...visibility, ids: sessionIds, archivedFilter: 'active',
   }).filter(id => {
     const owner = workspaceOwners.get(id)
     return !owner || !hiddenWorkspaceIds.has(owner.workspaceId)
-  }).map(id => sessionsById[id]) : [], [switching, switchStatus, visibility, sessionIds, workspaceOwners, hiddenWorkspaceIds, sessionsById])
+  }) : [], [switchStatus, visibility, sessionIds, workspaceOwners, hiddenWorkspaceIds])
+  const switchRows = useMemo(() => switching ? activeIds.map(id => sessionsById[id]) : [], [activeIds, switching, sessionsById])
+  const buckets = useMemo(() => statusBuckets(sessionSnapshot, statuses, activeIds), [sessionSnapshot, statuses, activeIds])
+  const labels = { pending: '待处理', running: '运行中', completed: '刚完成' } as const
+  const focused = focusStatus ? filterSessionIds({ ...filterOptions, ids: buckets[focusStatus],
+    owners: workspaceOwners, archivedFilter: 'active' }) : []
   const ungroupedRows = sessionRows(getUngroupedSessionIds(workspaces, sessionIds))
   const isSearching = Boolean(view.query.trim())
   /** Held in a local const so the notice handler narrows to a plain string. */
@@ -263,6 +271,7 @@ export function WorkspaceBrowser({
 
   /** Persist view state so an unmount/remount keeps the user's place. */
   const commitView = (patch: Partial<ViewState>) => {
+    if (patch.workspaceId !== undefined || patch.scope !== undefined) setFocusStatus(null)
     const next = { ...view, ...patch, idleOpen }
     if (patch.workspaceId !== undefined && patch.workspaceId !== view.workspaceId) {
       if (patch.workspaceId === null) {
@@ -322,6 +331,13 @@ export function WorkspaceBrowser({
   useEffect(() => onWorkspaceRequest(workspaceId => {
     commitView({ workspaceId, query: '', scrollY: 0 })
   }), [view, visibleLimit, idleOpen])
+  useEffect(() => onPendingRequest(() => {
+    const next: ViewState = { workspaceId: null, scope: 'all', query: '', scrollY: 0, overview: undefined, depth: SESSION_PAGE_SIZE, anchor: undefined }
+    Object.assign(navigationMemory, next)
+    setView(next)
+    setFocusStatus('pending')
+    if (rootRef.current) panelScroller(rootRef.current).scrollTop = 0
+  }), [])
   useEffect(() => {
     const open = () => chooseWorkspaceDirectoryRef.current()
     if (consumeAddWorkspaceIntent()) open()
@@ -352,19 +368,31 @@ export function WorkspaceBrowser({
     uiWorkspace.startSession(workspaceId)
   }
 
-  const runSessionAction = async (id: string, action: SessionAction) => {
+  const runSessionAction = async (id: string, action: SessionAction | 'undo') => {
+    if (actionLock.current) return
+    actionLock.current = true
     setBusyId(id)
     setNotice(null)
     try {
-      if (action === 'pin') {
+      if (action === 'undo') {
+        await uiWorkspace.unarchiveSession(id)
+        setNotice({ text: '已撤销归档。' })
+      } else if (action === 'pin') {
         if (pinnedIds.has(id)) await uiWorkspace.unpinSession(id)
         else await uiWorkspace.pinSession(id)
+        setNotice({ text: pinnedIds.has(id) ? '已取消置顶。' : '已置顶会话。' })
       } else if (action === 'archive') {
-        if (archivedIds.has(id)) await uiWorkspace.unarchiveSession(id)
+        if (archivedIds.has(id)) {
+          await uiWorkspace.unarchiveSession(id)
+          setNotice({ text: '已取消归档。' })
+        }
         // A running session needs an explicit stop confirmation; never stop
         // work as a side effect of a single archive click.
-        else if (sessionsById[id]?.running) setArchiveTarget(id)
-        else await uiWorkspace.archiveSession(id)
+        else if (sessionsById[id]?.running || statuses.get(id as Parameters<typeof statuses.get>[0])?.running) setArchiveTarget(id)
+        else {
+          await uiWorkspace.archiveSession(id)
+          setNotice({ text: '会话已归档。', undoArchive: id })
+        }
       } else if (action === 'fork') {
         const childId = await uiWorkspace.forkSession(id)
         setNotice({ text: `已创建分叉会话：${childId}`, forkedId: childId })
@@ -375,6 +403,7 @@ export function WorkspaceBrowser({
     } catch (error) {
       setNotice({ text: `操作失败：${describeError(error)}` })
     } finally {
+      actionLock.current = false
       setBusyId(null)
     }
   }
@@ -387,7 +416,8 @@ export function WorkspaceBrowser({
   const confirmRename = async () => {
     const id = renameTarget
     const title = renameValue.trim()
-    if (!id || !title) return
+    if (!id || !title || actionLock.current) return
+    actionLock.current = true
     setBusyId(id)
     try {
       await renameSession(id, title)
@@ -396,20 +426,24 @@ export function WorkspaceBrowser({
     } catch (error) {
       setNotice({ text: `重命名失败：${describeError(error)}` })
     } finally {
+      actionLock.current = false
       setBusyId(null)
     }
   }
 
   const confirmStopAndArchive = async () => {
-    if (!archiveTarget) return
+    if (!archiveTarget || actionLock.current) return
+    actionLock.current = true
     const id = archiveTarget
     setArchiveTarget(null)
     setBusyId(id)
     try {
       await uiWorkspace.archiveSession(id, { stopActivity: true })
+      setNotice({ text: '已停止并归档。撤销仅取消归档，不会重启任务。', undoArchive: id })
     } catch (error) {
       setNotice({ text: `归档失败：${describeError(error)}` })
     } finally {
+      actionLock.current = false
       setBusyId(null)
     }
   }
@@ -610,7 +644,7 @@ export function WorkspaceBrowser({
           badge={badgeFor(id, sessionSnapshot, statuses)}
           archived={archivedIds.has(id)}
           pinned={pinnedIds.has(id)}
-          busy={busyId === id}
+          busy={busyId !== null}
           parentLabel={parentLabelFor(session, sessionsById)}
           onOpen={() => void openSession(id)}
           onAction={(action) => void runSessionAction(id, action)}
@@ -737,22 +771,34 @@ export function WorkspaceBrowser({
               </section>
 
   const activeFilterLabels = [
-    !details && view.scope !== 'all' ? `范围：${view.scope === 'workspaces' ? '工作区' : '会话'}` : '',
-    preferences.archivedFilter === 'all' ? '包含归档' : preferences.archivedFilter === 'archived' ? '仅归档' : '',
+    !details && !focusStatus && view.scope !== 'all' ? `范围：${view.scope === 'workspaces' ? '工作区' : '会话'}` : '',
     preferences.showSubagents ? '显示子代理' : '',
     preferences.showBlankSessions ? '显示空白会话' : '',
   ].filter(Boolean)
   const filterCount = activeFilterLabels.length
 
   const resetFilters = () => {
+    setFocusStatus(null)
     if (!details) commitView({ scope: 'all' })
     updatePreferences({ archivedFilter: 'active', showSubagents: false, showBlankSessions: false })
   }
 
   return <main ref={rootRef} className="wb-root" data-compact={preferences.compactWorkspaces}>
     <style>{styles}</style>
+    <style>{`
+      .wb-summary { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:16px; font-size:13px; font-variant-numeric:tabular-nums }
+      .wb-summary span { margin-right:6px; color:var(--wb-muted) }
+      .wb-summary .wb-secondary { padding:5px 10px; font-size:13px; border-radius:16px }
+      .wb-summary button[aria-pressed=true] { border-color:var(--wb-accent); background:color-mix(in srgb,var(--wb-accent) 16%,transparent) }
+      .wb-notice:has(.wb-undo) { position:fixed; bottom:20px; inset-inline:12px; z-index:12; max-width:max-content; background:Canvas; color:CanvasText; box-shadow:0 5px 20px #0003 }
+      .wb-notice .wb-undo { font-weight:600; text-decoration:underline; white-space:nowrap }
+    `}</style>
     {switching && <QuickSwitch workspaces={visibleWorkspaces} sessions={switchRows} visits={visits}
       status={switchStatus}
+      onStartSession={id => {
+        setSwitching(false)
+        if (visibleWorkspaces.some(w => w.workspaceId === id)) startSession(id)
+      }}
       onClose={() => setSwitching(false)}
       onWorkspace={workspaceId => {
         setSwitching(false)
@@ -764,17 +810,31 @@ export function WorkspaceBrowser({
       }} />}
 
     <header className="wb-container wb-header">
+      <style>{toolbarStyles}</style>
       <div className="wb-title-row">
         {details && <button className="wb-back" type="button" onClick={() => commitView({ workspaceId: null, scrollY: 0 })}>← 所有工作区</button>}
         <div className="wb-title">
-          <p className="wb-eyebrow">DSH 工作区与会话</p>
           <h1>{details?.title ?? '工作区浏览器'}</h1>
-          {details && <p className="wb-path" title={details.path}>{details.path}</p>}
+          {details && <p className="wb-path">
+            <span title={details.path}><bdi>{details.path}</bdi></span>
+            <button type="button" title="复制工作区路径" aria-label="复制工作区路径" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(details.path)
+                setNotice({ text: '已复制工作区路径' })
+              } catch {
+                setNotice({ text: '复制路径失败，请手动复制工作区路径。' })
+              }
+            }}>
+              <CopyIcon size={15} />
+            </button>
+          </p>}
         </div>
-        <button type="button" className="wb-secondary" aria-haspopup="dialog" title="查看最近打开的会话，或搜索工作区与会话"
-          onClick={() => setSwitching(true)}><HistoryIcon /> 最近打开</button>
-        {details && <button className="wb-primary" type="button" onClick={() => startSession(details.workspaceId)}>＋ 新会话</button>}
-        {!details && <button className="wb-primary" type="button" onClick={beginAddWorkspace}>＋ 添加工作区</button>}
+        <div className="wb-head-actions">
+          <button type="button" className="wb-secondary" aria-haspopup="dialog" title="查看最近打开的会话，或搜索工作区与会话"
+            onClick={() => setSwitching(true)}><HistoryIcon /> 最近打开</button>
+          {details && <button className="wb-primary" type="button" onClick={() => startSession(details.workspaceId)}>＋ 新会话</button>}
+          {!details && <button className="wb-primary" type="button" onClick={beginAddWorkspace}>＋ 添加工作区</button>}
+        </div>
       </div>
 
       <div className="wb-toolbar">
@@ -787,16 +847,21 @@ export function WorkspaceBrowser({
             aria-label="搜索工作区与会话"
           />
         </label>
+        <ArchiveSegments filter={{ ...filterOptions, archivedFilter: focusStatus ? 'active' : preferences.archivedFilter,
+          ids: details?.sessionIds ?? sessionIds, owners: details ? undefined : workspaceOwners }}
+          onChange={archivedFilter => { setFocusStatus(null); updatePreferences({ archivedFilter }) }} />
         <label className="wb-sort">排序 <select
-          value={details ? preferences.sessionOrder : preferences.workspaceOrder}
-          onChange={(event) => details
+          value={details || focusStatus ? preferences.sessionOrder : preferences.workspaceOrder}
+          onChange={(event) => details || focusStatus
             ? updatePreferences({ sessionOrder: event.target.value as SessionOrder })
             : updatePreferences({ workspaceOrder: event.target.value as WorkspaceOrder })}
         >
-          {details
+          {details || focusStatus
             ? <><option value="manual">手动顺序</option><option value="recent">最近活动</option></>
             : <><option value="manual">手动顺序</option><option value="name">名称</option><option value="recent">最近活动</option><option value="visited">最近访问</option></>}
         </select></label>
+        {!details && !focusStatus && view.scope !== 'sessions' && (preferences.groupBy !== 'flat' || view.scope === 'workspaces' || isSearching) &&
+          <LayoutSegments list={preferences.compactWorkspaces} onChange={compactWorkspaces => updatePreferences({ compactWorkspaces })} />}
         <button
           className="wb-filter-toggle"
           type="button"
@@ -823,14 +888,6 @@ export function WorkspaceBrowser({
             <option value="workspaces">工作区</option>
             <option value="sessions">会话</option>
           </select></label>}
-          <label>归档 <select
-            value={preferences.archivedFilter}
-            onChange={(event) => updatePreferences({ archivedFilter: event.target.value as ArchivedFilter })}
-          >
-            <option value="active">隐藏已归档</option>
-            <option value="all">全部</option>
-            <option value="archived">仅归档</option>
-          </select></label>
           {!details && <label>分组 <select
             value={preferences.groupBy}
             onChange={(event) => updatePreferences({ groupBy: event.target.value as WorkspaceGroupBy })}
@@ -857,10 +914,6 @@ export function WorkspaceBrowser({
         </div>
         <div className="wb-settings-section">
           <h3>插件设置</h3>
-          <label className="wb-toggle">
-            <input type="checkbox" checked={preferences.compactWorkspaces}
-              onChange={event => updatePreferences({ compactWorkspaces: event.target.checked })} />单列工作区列表
-          </label>
           <label className="wb-toggle">
             <input type="checkbox" checked={preferences.foldIdleWorkspaces}
               onChange={event => updatePreferences({ foldIdleWorkspaces: event.target.checked })} />收起暂无可见未归档会话的工作区
@@ -894,15 +947,29 @@ export function WorkspaceBrowser({
       </section>
     </header>
 
+    {!details && !switchStatus && <div className="wb-container wb-summary" role="group" aria-label="未归档会话状态">
+      <span>{visibleWorkspaces.length} 个工作区 · {activeIds.length} 个未归档会话</span>
+      {(['pending', 'running', 'completed'] as const).map(key => <button type="button" key={key}
+        className="wb-secondary" aria-pressed={focusStatus === key}
+        onClick={() => { setFocusStatus(focusStatus === key ? null : key); setVisibleLimit(SESSION_PAGE_SIZE) }}>
+        {labels[key]} {buckets[key].length}
+      </button>)}
+    </div>}
     {notice && <div className="wb-container wb-notice" role="status">
       <span>{notice.text}</span>
       <span>
+        {notice.undoArchive && <button className="wb-undo" type="button" disabled={busyId !== null} onClick={() => { if (notice.undoArchive) void runSessionAction(notice.undoArchive, 'undo') }}>撤销归档</button>}
         {forkedId && <button type="button" onClick={() => { void openSession(forkedId); setNotice(null) }}>打开分叉</button>}
         <button className="wb-notice-close" type="button" onClick={() => setNotice(null)} aria-label="关闭提示">×</button>
       </span>
     </div>}
 
-    {content}
+    {!details && focusStatus ? <section className="wb-container wb-section">
+      {heading(`未归档 · ${labels[focusStatus]}`, `${focused.length} 项`)}
+      <button type="button" className="wb-secondary" onClick={() => setFocusStatus(null)}>退出状态筛选</button>
+      {renderSessionList(focused)}
+      {!focused.length && <p className="wb-empty">{switchStatus || '暂无符合条件的会话。'}</p>}
+    </section> : content}
 
     {archiveTarget && <ArchiveConfirmDialog
       busy={busyId === archiveTarget}

@@ -27,9 +27,9 @@ import { PANEL_ID } from '../panel.js'
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, CloseIcon, HistoryIcon, PanelIcon, PlusIcon, TrashIcon } from './icons.js'
 import { CardMenu } from './cards.js'
 import { groupKey, useCollapsedGroups } from './sidebarGroups.js'
-import { badgeFor } from './badges.js'
+import { badgeFor, statusBuckets } from './badges.js'
 import { sidebarGroupStyles } from './sidebarGroupStyles.js'
-import { requestAddWorkspace, requestWorkspace } from './intents.js'
+import { requestAddWorkspace, requestPending, requestWorkspace } from './intents.js'
 import { QuickSwitch } from './QuickSwitch.js'
 import { retainedShortcuts } from './retention.js'
 import { useVisitIds } from './visits.js'
@@ -216,16 +216,18 @@ export function CompactSidebarEntry({
   const switchStatus = workspaceSnapshot.state === 'error' ? '工作区加载失败，暂时无法切换会话'
     : workspaceSnapshot.phase !== 'ready' || sessionSnapshot.phase !== 'ready' ? '正在加载工作区和会话…' : ''
   const targets = useMemo(() => {
-    if (!switching || switchStatus) return { projects: [], rows: [] }
+    if (!wide || switchStatus) return { projects: [], ids: [], rows: [] }
     const hidden = new Set(preferences.hiddenWorkspaceIds)
     const projects = items.filter(w => !hidden.has(w.workspaceId))
     const excluded = new Set(items.filter(w => hidden.has(w.workspaceId)).flatMap(w => w.sessionIds))
-    const rows = filterSessionIds({ ids: sessionIds, sessionsById, archivedIds: archived,
+    const ids = filterSessionIds({ ids: sessionIds, sessionsById, archivedIds: archived,
       pinnedIds: new Set(workspaceSnapshot.pinnedSessionIds), selection: readSessionSelection(sessionIds, sessionsById),
       showBlankSessions: preferences.showBlankSessions, showSubagents: preferences.showSubagents,
-    }).filter(id => !excluded.has(id)).map(id => sessionsById[id])
-    return { projects, rows }
-  }, [switching, switchStatus, preferences, items, sessionIds, sessionsById, archived, workspaceSnapshot.pinnedSessionIds])
+    }).filter(id => !excluded.has(id))
+    return { projects, ids, rows: ids.map(id => sessionsById[id]) }
+  }, [wide, switchStatus, preferences, items, sessionIds, sessionsById, archived, workspaceSnapshot.pinnedSessionIds])
+  const pendingCount = useMemo(() => statusBuckets(sessionSnapshot, statusSnapshot, targets.ids).pending.length,
+    [sessionSnapshot, statusSnapshot, targets.ids])
   const active = useMemo(() => openedIds.filter((id) => (
     !archived.has(id) && sessionsById[id] && sessionsById[id].origin !== 'subagent'
   )), [openedIds, archived, sessionsById])
@@ -386,6 +388,10 @@ export function CompactSidebarEntry({
     }
   }
 
+  const showWorkspace = (id: string) => {
+    if (items.some(w => w.workspaceId === id) && (panelInfo.activePanelId === PANEL_ID || openBrowser())) requestWorkspace(id)
+  }
+
   const addWorkspace = () => {
     openBrowser()
     requestAddWorkspace()
@@ -438,13 +444,14 @@ export function CompactSidebarEntry({
       <style>{styles}</style>
       <QuickSwitch workspaces={targets.projects} sessions={targets.rows} visits={visits} status={switchStatus}
         onClose={() => setSwitching(false)}
+        onStartSession={id => { setSwitching(false); startSessionIn(id) }}
         onSession={id => {
           setSwitching(false)
           if (targets.rows.some(row => row.id === id) && (globalPanelActive || id !== currentSessionId)) openSessionById(id)
         }}
         onWorkspace={id => {
           setSwitching(false)
-          if (targets.projects.some(w => w.workspaceId === id) && (panelInfo.activePanelId === PANEL_ID || openBrowser())) requestWorkspace(id)
+          if (targets.projects.some(w => w.workspaceId === id)) showWorkspace(id)
         }} />
     </div>}
     <div className="wb-sidebar-entry-head">
@@ -464,10 +471,17 @@ export function CompactSidebarEntry({
         </button>
       </span>
     </div>
-    <button className={`wb-sidebar-entry-primary${panelInfo.activePanelId === PANEL_ID ? ' is-active' : ''}`} type="button" aria-current={panelInfo.activePanelId === PANEL_ID ? 'page' : undefined} onClick={openBrowser}>
-      <PanelIcon size={16} />
-      <span>打开工作区浏览器</span>
-    </button>
+    <div className="wb-sidebar-launch">
+      <button className={`wb-sidebar-entry-primary${panelInfo.activePanelId === PANEL_ID ? ' is-active' : ''}`} type="button" aria-current={panelInfo.activePanelId === PANEL_ID ? 'page' : undefined} onClick={openBrowser}>
+        <PanelIcon size={16} />
+        <span>打开工作区浏览器</span>
+      </button>
+      {pendingCount > 0 && <button className="wb-pending-count" type="button"
+        aria-label={`查看 ${pendingCount} 个待处理会话`} title={`查看 ${pendingCount} 个待处理会话`}
+        onClick={() => { if (panelInfo.activePanelId === PANEL_ID || openBrowser()) requestPending() }}>
+        {pendingCount}
+      </button>}
+    </div>
 
     <div className={`wb-sidebar-sessions-wrap${sessionsScroll.scrollable ? ' is-scrollable' : ''}${sessionsScroll.atEnd ? ' is-at-end' : ''}`}>
       <div ref={sessionsRef} className="wb-sidebar-sessions" aria-label="已打开会话">
@@ -496,11 +510,13 @@ export function CompactSidebarEntry({
           <div className="wb-sidebar-group-head">
             <h3 className="wb-sidebar-group-title" title={group.path ?? groupLabel}>
               <button className="wb-sidebar-group-toggle" type="button" aria-expanded={!folded}
-                aria-label={`${groupLabel}，${group.ids.length} 项`} onClick={() => fold(key, !folded)}>
+                aria-label={`${folded ? '展开' : '折叠'}「${groupLabel}」，${group.ids.length} 项`} onClick={() => fold(key, !folded)}>
                 <ChevronDownIcon size={12} />
-                <span className="wb-group-label">{groupLabel}</span>
-                <span className="wb-group-count">{group.ids.length}</span>
               </button>
+              {workspaceId === undefined ? <span className="wb-group-label">{groupLabel}</span> :
+                <button type="button" className="wb-group-label" aria-label={`打开「${groupLabel}」工作区详情`}
+                  title={`打开工作区详情：${group.path ?? groupLabel}`} onClick={() => showWorkspace(workspaceId)}>{groupLabel}</button>}
+              <span className="wb-group-count">{group.ids.length}</span>
             </h3>
             <button className="wb-sidebar-action wb-group-clear" type="button"
               aria-label={`移除「${groupLabel}」的 ${group.ids.length} 个快捷入口`}

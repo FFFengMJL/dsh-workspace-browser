@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { WorkspaceBrowser } from '../src/ui/WorkspaceBrowser.js'
 import { VISITS_KEY } from '../src/ui/visits.js'
@@ -8,7 +8,7 @@ import { requestWorkspace } from '../src/ui/intents.js'
 import type { BrowserServices } from '../src/ui/runtime.js'
 
 const source = <T,>(snapshot: T) => ({ getSnapshot: () => snapshot, subscribe: () => () => {} })
-function panel(catalog?: { phase: 'pending' | 'ready'; state: 'loading' | 'error' }) {
+function panel(catalog?: { phase: 'pending' | 'ready'; state: 'loading' | 'error' }, actions = {}) {
   const services = {
     workspaces: source(catalog ?? { items: [
       { workspaceId: 'a', title: '旧项目', path: '/old', sessionIds: ['old', 'hidden'] },
@@ -19,8 +19,8 @@ function panel(catalog?: { phase: 'pending' | 'ready'; state: 'loading' | 'error
       hidden: { id: 'hidden', displayTitle: '归档任务', updatedAt: 30, running: false },
       new: { id: 'new', displayTitle: '退款接口', updatedAt: 20, running: false },
     }, phase: 'ready' }),
-    sessionStatus: source(new Map()),
-    uiWorkspace: { openSession() {} },
+    sessionStatus: source(new Map([['new', { pendingInteraction: { kind: 'question' } }], ['hidden', { pendingInteraction: { kind: 'question' } }]])),
+    uiWorkspace: { openSession() {}, ...actions },
     workspaceController: {},
     renameSession: async () => {},
   } as unknown as BrowserServices
@@ -29,6 +29,33 @@ function panel(catalog?: { phase: 'pending' | 'ready'; state: 'loading' | 'error
 
 const search = (value: string) => fireEvent.change(screen.getByLabelText('搜索工作区与会话'), { target: { value } })
 afterEach(() => { cleanup(); localStorage.clear() })
+
+it('filters active pending rows across projects and excludes archived reminders', () => {
+  panel()
+  const pending = screen.getByRole('button', { name: '待处理 1' })
+  fireEvent.click(pending)
+  expect(screen.getByText('退款接口')).toBeTruthy()
+  expect(screen.queryByText('归档任务')).toBeNull()
+  fireEvent.click(pending)
+  expect(screen.getByTitle('旧项目')).toBeTruthy()
+})
+
+it('archives once and explicitly undoes without opening a session', async () => {
+  const archiveSession = vi.fn(async () => {})
+  const unarchiveSession = vi.fn(async () => {})
+  const openSession = vi.fn()
+  panel(undefined, { archiveSession, unarchiveSession, openSession })
+  fireEvent.click(screen.getByTitle('旧项目'))
+  const action = screen.getByRole('button', { name: '归档' })
+  fireEvent.click(action)
+  fireEvent.click(action)
+  expect(archiveSession).toHaveBeenCalledTimes(1)
+  fireEvent.click(await screen.findByText('撤销归档'))
+  expect(await screen.findByText('已撤销归档。')).toBeTruthy()
+  expect(unarchiveSession).toHaveBeenCalledWith('old')
+  expect(openSession).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('← 所有工作区'))
+})
 
 it('restores the loaded overview page before applying its scroll position', () => {
   const ids = Array.from({ length: 81 }, (_, i) => `task${i}`)

@@ -29,6 +29,28 @@ function Svg({ size = 16, children }: IconProps & { readonly children: React.Rea
   >{children}</svg>
 }
 
+export function CopyIcon({ size = 16 }: IconProps): React.JSX.Element {
+  return <Svg size={size}>
+    <rect x="8" y="8" width="13" height="13" rx="2" />
+    <path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2" />
+  </Svg>
+}
+
+export function ArchiveIcon({ size = 16, restore }: IconProps & { restore: boolean }): React.JSX.Element {
+  return <Svg size={size}>
+    <rect x="2" y="3" width="20" height="4" rx="1" />
+    <path d="M4 7v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7" />
+    <path d={restore ? 'M12 18v-8m-3 3 3-3 3 3' : 'M12 10v8m-3-3 3 3 3-3'} />
+  </Svg>
+}
+
+export function ForkIcon({ size = 16 }: IconProps): React.JSX.Element {
+  return <Svg size={size}>
+    <circle cx="6" cy="5" r="2.5" /><circle cx="18" cy="5" r="2.5" /><circle cx="12" cy="19" r="2.5" />
+    <path d="M6 7.5V9q0 3 3 3h6q3 0 3-3V7.5M12 12v4.5" />
+  </Svg>
+}
+
 export function HistoryIcon({ size = 16 }: IconProps): React.JSX.Element {
   return <Svg size={size}>
     <path d="M3 4v5h5M3.6 9a9 9 0 1 1 .2 6.5M12 7v5l3 2" />

@@ -26,11 +26,21 @@ export const sidebarGroupStyles = `
 .wb-shortcut-menu button:is(:hover,:focus-visible):enabled { background: color-mix(in srgb, currentColor 10%, transparent); outline-offset: -2px; }
 .wb-shortcut-menu button:disabled { opacity: .45; cursor: not-allowed; }
 .wb-shortcut-menu svg { flex: none; opacity: .8; }
-.wb-sidebar-group-toggle {
+.wb-sidebar-launch, .wb-sidebar-group-title { display: flex; align-items: center; gap: 4px; }
+.wb-sidebar-launch .wb-sidebar-entry-primary { flex: 1; min-width: 0; }
+.wb-sidebar-launch .wb-sidebar-entry-primary span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-sidebar-launch .wb-sidebar-entry-primary svg { flex: none; }
+.wb-pending-count {
+  border: 1px solid color-mix(in srgb, #dc9821 55%, transparent); border-radius: 99px;
+  background: color-mix(in srgb, #dc9821 18%, transparent); color: inherit; font: inherit;
+  font-size: 12px; font-weight: 600; min-width: 24px; min-height: 24px; margin-right: 6px; cursor: pointer;
+}
+.wb-pending-count:hover { background: color-mix(in srgb, #dc9821 32%, transparent); }
+.wb-sidebar-group-toggle, button.wb-group-label {
   display: flex;
   align-items: center;
   gap: 5px;
-  width: 100%;
+  justify-content: center;
   padding: 0 3px;
   min-height: 24px;
   border: 0;
@@ -40,12 +50,14 @@ export const sidebarGroupStyles = `
   font: inherit;
   cursor: pointer;
 }
-.wb-sidebar-group-toggle:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
-.wb-sidebar-group-toggle:focus-visible { outline-offset: -2px; }
-.wb-sidebar-group-toggle .wb-group-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-sidebar-group-toggle { flex: 0 0 24px; }
+.wb-sidebar-group-toggle:hover, button.wb-group-label:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.wb-sidebar-group-toggle:focus-visible, button.wb-group-label:focus-visible { outline-offset: -2px; }
+.wb-sidebar-group-title .wb-group-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+button.wb-group-label:hover { text-decoration: underline; }
 .wb-sidebar-group-toggle[aria-expanded=false] svg { transform: rotate(-90deg); }
 .wb-sidebar-group-toggle svg { flex: none; }
-.wb-sidebar-group-toggle .wb-group-count { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.wb-sidebar-group-title .wb-group-count { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 .wb-sidebar-group:hover .wb-group-clear,
 .wb-sidebar-group:focus-within .wb-group-clear { opacity: 1; }
 @media (hover: none) { .wb-sidebar-group .wb-group-clear { opacity: 1; } }

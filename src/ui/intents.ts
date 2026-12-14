@@ -9,11 +9,30 @@
  */
 type IntentListener = () => void
 
+let pendingFilter = false
+const filterListeners = new Set<IntentListener>()
+
+export function requestPending(): void {
+  pendingWorkspace = undefined
+  if (!filterListeners.size) pendingFilter = true
+  for (const listener of filterListeners) listener()
+}
+
+export function onPendingRequest(listener: IntentListener): () => void {
+  filterListeners.add(listener)
+  if (pendingFilter) {
+    pendingFilter = false
+    listener()
+  }
+  return () => { filterListeners.delete(listener) }
+}
+
 let pendingWorkspace: string | undefined
 type WorkspaceListener = (id: string) => void
 const workspaceListeners = new Set<WorkspaceListener>()
 
 export function requestWorkspace(id: string): void {
+  pendingFilter = false
   if (!workspaceListeners.size) pendingWorkspace = id
   for (const listener of workspaceListeners) listener(id)
 }

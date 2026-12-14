@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react'
 import { BLANK_SESSION_HINT, sessionRowActionsLocked, sessionRowTitle, type sessionBadgeState, type SessionRecord, type WorkspaceRecord } from '../logic.js'
-import { ArrowDownIcon, ArrowUpIcon, EyeOffIcon, MoreIcon, PencilIcon, PinIcon, PlusIcon, TrashIcon } from './icons.js'
+import { ArchiveIcon, ArrowDownIcon, ArrowUpIcon, CopyIcon, EyeOffIcon, ForkIcon, MoreIcon, PencilIcon, PinIcon, PlusIcon, TrashIcon } from './icons.js'
 
 /** Session actions the browser exposes on every row. */
 export type SessionAction = 'pin' | 'archive' | 'fork' | 'copy'
@@ -172,7 +172,7 @@ export function WorkspaceCard({
   return <article className="wb-workspace" data-wb-project={workspace.workspaceId}>
     <button className="wb-workspace-open" type="button" onClick={onOpen} title={workspace.title}>
       <span className="wb-workspace-title">{workspace.title}</span>
-      <span className="wb-workspace-path" title={workspace.path}>{workspace.path}</span>
+      <span className="wb-workspace-path" title={workspace.path}><bdi dir="ltr">{workspace.path}</bdi></span>
       <span className="wb-workspace-summary">
         <span className="wb-workspace-count">{sessionCount} 个会话</span>
         {activity.pending > 0 && <strong>{activity.pending} 待处理</strong>}
@@ -237,6 +237,43 @@ export function WorkspaceCard({
   </article>
 }
 
+// One timer across all mounted activity labels, released with the last row.
+const tickListeners = new Set<() => void>()
+let clock: ReturnType<typeof setInterval> | undefined
+function subscribeClock(notify: () => void): () => void {
+  tickListeners.add(notify)
+  clock ??= setInterval(() => { for (const tick of tickListeners) tick() }, 60_000)
+  return () => {
+    tickListeners.delete(notify)
+    if (!tickListeners.size) {
+      clearInterval(clock)
+      clock = undefined
+    }
+  }
+}
+const minuteSnapshot = () => Math.floor(Date.now() / 60_000)
+
+function activityLabel(date: Date, now: Date): string {
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000)
+  if (minutes >= 0 && minutes < 60) return minutes === 0 ? '刚刚' : `${minutes} 分钟前`
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  if (date.toDateString() === now.toDateString()) return `今天 ${time}`
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  if (date.toDateString() === yesterday.toDateString()) return `昨天 ${time}`
+  const month = date.getMonth() + 1
+  if (date.getFullYear() === now.getFullYear()) return `${month} 月 ${date.getDate()} 日 ${time}`
+  return `${date.getFullYear()}-${pad(month)}-${pad(date.getDate())}`
+}
+
+function ActivityTime({ updatedAt }: { updatedAt: number }): React.JSX.Element {
+  React.useSyncExternalStore(subscribeClock, minuteSnapshot, minuteSnapshot)
+  const date = new Date(updatedAt)
+  if (!updatedAt || !Number.isFinite(date.getTime())) return <span>时间未知</span>
+  return <time dateTime={date.toISOString()} title={`最近活动：${date.toLocaleString()}`}>{activityLabel(date, new Date())}</time>
+}
+
 export interface SessionRowProps {
   session: SessionRecord
   badge?: ReturnType<typeof sessionBadgeState>
@@ -267,6 +304,8 @@ export function SessionRow({
   // A provisional session has no conversation to rename or fork yet, so those
   // two controls stay off; opening it is exactly how the user resumes the draft.
   const locked = sessionRowActionsLocked(session)
+  const pinLabel = pinned ? '取消置顶' : '置顶'
+  const archiveLabel = archived ? '取消归档' : '归档'
   const stateLabel = badge ? (badge.kind === 'idle' ? '' : badge.label) : session.running ? '运行中' : ''
   return <article className={session.blank === true ? 'wb-session wb-session-blank' : 'wb-session'} data-archived={archived}>
     <button className="wb-session-open" type="button" onClick={onOpen} title={archived ? `取消归档并打开：${title}` : session.displayTitle}>
@@ -278,17 +317,27 @@ export function SessionRow({
         {!archived && stateLabel && <span className="wb-badge wb-badge-live">{stateLabel}</span>}
       </span>
       <span className="wb-session-meta">
-        {session.updatedAt ? new Date(session.updatedAt).toLocaleString() : '时间未知'}
+        <ActivityTime updatedAt={session.updatedAt} />
         {pinned ? ' · 已置顶' : ''}
         {delegated && parentLabel ? ` · 父会话 ${parentLabel}` : ''}
       </span>
     </button>
     <div className="wb-session-actions" aria-label="会话操作">
-      <button type="button" className="wb-icon-button" aria-pressed={pinned} title={pinned ? '取消置顶' : '置顶'} aria-label={pinned ? '取消置顶' : '置顶'} disabled={busy} onClick={() => onAction('pin')}><PinIcon filled={pinned} /></button>
-      <button type="button" disabled={busy} onClick={() => onAction('archive')}>{archived ? '取消归档' : '归档'}</button>
-      <button type="button" disabled={busy} onClick={() => onAction('copy')}>复制会话 ID</button>
-      <button type="button" title={archived ? '请先取消归档' : locked ? '新会话开始对话后才能分叉' : undefined} disabled={busy || locked || archived} onClick={() => onAction('fork')}>分叉会话</button>
-      <button type="button" title={locked ? '新会话开始对话后才能重命名' : undefined} disabled={busy || locked} onClick={onRename}>重命名</button>
+      <button type="button" aria-pressed={pinned} title={pinLabel} aria-label={pinLabel} disabled={busy} onClick={() => onAction('pin')}>
+        <PinIcon filled={pinned} /><span>{pinLabel}</span>
+      </button>
+      <button type="button" title={archiveLabel} aria-label={archiveLabel} disabled={busy} onClick={() => onAction('archive')}>
+        <ArchiveIcon restore={archived} /><span>{archiveLabel}</span>
+      </button>
+      <button type="button" title="复制会话 ID" aria-label="复制会话 ID" disabled={busy} onClick={() => onAction('copy')}>
+        <CopyIcon /><span>复制 ID</span>
+      </button>
+      <button type="button" title={archived ? '请先取消归档' : locked ? '新会话开始对话后才能分叉' : '分叉会话'} aria-label="分叉会话" disabled={busy || locked || archived} onClick={() => onAction('fork')}>
+        <ForkIcon /><span>分叉</span>
+      </button>
+      <button type="button" title={locked ? '新会话开始对话后才能重命名' : '重命名'} aria-label="重命名" disabled={busy || locked} onClick={onRename}>
+        <PencilIcon /><span>重命名</span>
+      </button>
     </div>
   </article>
 }

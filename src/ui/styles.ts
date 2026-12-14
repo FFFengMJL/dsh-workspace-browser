@@ -271,6 +271,7 @@ export const styles: string = `
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
+.wb-workspace-path { direction: rtl; text-align: left; }
 .wb-workspace-path, .wb-session-meta {
   max-width: 100%;
   color: var(--wb-muted);
@@ -350,7 +351,7 @@ export const styles: string = `
   height: 30px;
   padding: 0;
 }
-.wb-workspace-controls .wb-icon-button[aria-pressed='true'], .wb-session-actions .wb-icon-button[aria-pressed='true'] {
+.wb-workspace-controls .wb-icon-button[aria-pressed='true'], .wb-session-actions button[aria-pressed='true'] {
   color: var(--wb-accent);
   border-color: color-mix(in srgb, var(--wb-accent) 45%, transparent);
   background: color-mix(in srgb, var(--wb-accent) 10%, transparent);
@@ -471,8 +472,15 @@ export const styles: string = `
 }
 .wb-session-title { font-size: 13.5px; }
 .wb-session-actions { flex: 0 0 auto; padding: 0 10px 0 0; align-items: center; }
-.wb-session-actions > button { min-height: 30px; white-space: nowrap; }
-@container wb-sessions (max-width: 640px) {
+.wb-session-actions > button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 32px; white-space: nowrap;
+}
+@container wb-sessions (max-width: 740px) {
+  .wb-session-actions > button { min-width: 34px; padding: 5px; }
+  .wb-session-actions > button > span { display: none; }
+}
+@container wb-sessions (max-width: 450px) {
   .wb-session { flex-direction: column; align-items: stretch; }
   .wb-session .wb-session-actions { padding: 0 8px 8px; }
 }

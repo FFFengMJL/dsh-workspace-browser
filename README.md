@@ -21,11 +21,17 @@ For example, **星空笔记** matches `星空`, `xingkong` or `xkbj` in Recently
 
 Both native UI replacements are **off by default**. For a busy sidebar, try these settings:
 
-- **单列工作区列表**: show all workspace actions on a single-column list. Turn it off for a card grid with an overflow menu. Optionally fold projects with no visible unarchived sessions. Pinned projects stay visible.
+- Switch between grid and list on the toolbar. The list shows all workspace actions; the grid uses an overflow menu. Optionally fold idle projects. Pinned projects stay visible.
 - **最近访问**: order projects by session visits. Choose **最近活动** instead to follow background updates, or use name or manual order.
 - **侧栏快捷入口**: start with the most recent 10 shortcuts. Current, pinned, running and pending sessions can exceed this limit. Choose 15, 20 or manual (default, unlimited) at any time without losing history.
 
 Removing shortcuts never closes or deletes sessions. Archived shortcuts disappear and return on restore unless explicitly cleared. Pin, archive or restore, copy ID, fork and rename are available directly on each session row. Archived rows carry an **已归档** badge; opening one restores it first. To organize the overview, group by parent folder, pin or hide projects, or switch to a flat session list.
+
+## Navigation in 0.8
+
+Click a workspace name in the compact sidebar to see its sessions. The arrow folds the group; the plus button starts a session. Recently opened also has a dedicated plus button; pressing Enter in the search field never creates a session.
+
+Select a status in the overview to see unarchived sessions awaiting input, running or recently completed. The pending badge includes eligible sessions outside the shortcut limit. Choose an archive segment to leave the status filter. Hover over a relative time for the exact timestamp. Undoing an archive restores the session, not any task stopped during archival.
 
 ## Install
 
