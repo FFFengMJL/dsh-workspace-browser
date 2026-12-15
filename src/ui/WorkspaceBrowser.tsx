@@ -805,10 +805,6 @@ export function WorkspaceBrowser({
 
   return <main ref={rootRef} className="wb-root" data-compact={preferences.compactWorkspaces}>
     <style>{styles}</style>
-    <style>{`
-      .wb-notice:has(.wb-undo) { position:fixed; bottom:20px; inset-inline:12px; z-index:12; max-width:max-content; background:Canvas; color:CanvasText; box-shadow:0 5px 20px #0003 }
-      .wb-notice .wb-undo { font-weight:600; text-decoration:underline; white-space:nowrap }
-    `}</style>
     {switching && <QuickSwitch workspaces={visibleWorkspaces} sessions={switchRows} visits={visits}
       status={switchStatus}
       onStartSession={id => {

@@ -3,6 +3,7 @@ import React from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { WorkspaceBrowser } from '../src/ui/WorkspaceBrowser.js'
+import { styles } from '../src/ui/styles.js'
 import { VISITS_KEY } from '../src/ui/visits.js'
 import { requestWorkspace } from '../src/ui/intents.js'
 import type { BrowserServices } from '../src/ui/runtime.js'
@@ -29,6 +30,16 @@ function panel(catalog?: { phase: 'pending' | 'ready'; state: 'loading' | 'error
 
 const search = (value: string) => fireEvent.change(screen.getByLabelText('搜索工作区与会话'), { target: { value } })
 afterEach(() => { cleanup(); localStorage.clear() })
+
+it('renders every notice as a compact bottom toast instead of a sticky block', () => {
+  const rule = styles.match(/\.wb-notice\s*\{([^}]*)\}/)?.[1] ?? ''
+  expect(rule).toContain('position: fixed')
+  expect(rule).toContain('top: auto')
+  expect(rule).toContain('bottom: 20px')
+  expect(rule).toContain('width: max-content')
+  expect(rule).toContain('max-width: calc(100% - 24px)')
+  expect(rule).not.toContain('position: sticky')
+})
 
 it('filters active pending rows across projects and excludes archived reminders', () => {
   const first = panel()
@@ -70,8 +81,11 @@ it('archives once and explicitly undoes without opening a session', async () => 
   fireEvent.click(action)
   fireEvent.click(action)
   expect(archiveSession).toHaveBeenCalledTimes(1)
+  const archivedNotice = (await screen.findByText('会话已归档。')).closest('.wb-notice')
+  expect(archivedNotice).toBeTruthy()
   fireEvent.click(await screen.findByText('撤销归档'))
-  expect(await screen.findByText('已撤销归档。')).toBeTruthy()
+  const undoneNotice = (await screen.findByText('已撤销归档。')).closest('.wb-notice')
+  expect(undoneNotice).toBeTruthy()
   expect(unarchiveSession).toHaveBeenCalledWith('old')
   expect(openSession).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('← 所有工作区'))

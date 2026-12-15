@@ -539,21 +539,30 @@ export const styles: string = `
 }
 .wb-hint { margin: 10px 0 0; color: var(--wb-muted); font-size: 12px; line-height: 1.6; }
 .wb-notice {
-  position: sticky;
-  top: 10px;
-  z-index: 2;
+  position: fixed;
+  top: auto;
+  bottom: 20px;
+  left: 50%;
+  z-index: 12;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
   padding: 12px 14px;
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--wb-accent) 35%, transparent);
-  background: color-mix(in srgb, var(--wb-accent) 16%, Canvas);
+  background: Canvas;
+  color: CanvasText;
+  box-shadow: 0 5px 20px #0003;
+  transform: translateX(-50%);
 }
+.wb-notice > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .wb-notice button { border: 0; background: none; color: inherit; font-size: 13px; cursor: pointer; }
 .wb-notice .wb-notice-close { font-size: 18px; line-height: 1; }
+.wb-notice .wb-undo { font-weight: 600; text-decoration: underline; white-space: nowrap; }
 .wb-footer {
   margin-top: 40px;
   padding-top: 14px;
