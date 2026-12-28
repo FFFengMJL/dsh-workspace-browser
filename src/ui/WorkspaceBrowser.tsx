@@ -98,6 +98,7 @@ function describeError(error: unknown): string {
 
 export function WorkspaceBrowser({
   workspaces: workspaceSource,
+  openWorkspaceMenu,
   sessions: sessionSource,
   sessionStatus,
   uiWorkspace,
@@ -236,14 +237,7 @@ export function WorkspaceBrowser({
   const details = workspaces.find((workspace) => workspace.workspaceId === view.workspaceId)
   const detailRows = details ? sessionRows(details.sessionIds) : []
 
-  // Mirrors the Host's rename rules so a doomed save never leaves the dialog.
-  // A blank draft just disables Save; only a taken name needs explaining.
-  const workspaceRenameProblem = workspaceRenameTarget
-    ? workspaceTitleProblem(workspaceRenameValue, workspaces, workspaceRenameTarget)
-    : null
-  const workspaceRenameError = workspaceRenameProblem === 'duplicate'
-    ? '该名称已被其他工作区使用，请换一个。'
-    : workspaceDialogError
+  const workspaceRenameProblem = workspaceTitleProblem(workspaceRenameValue)
 
   /**
    * Session rows for the global views. The owner index is passed here (and not
@@ -269,7 +263,7 @@ export function WorkspaceBrowser({
   const isSearching = Boolean(view.query.trim())
   /** Held in a local const so the notice handler narrows to a plain string. */
   const forkedId = notice?.forkedId
-  const workspaceMatches = (workspace: WorkspaceRecord): boolean => matchesQuery(view.query, workspace.title, workspace.path)
+  const workspaceMatches = (workspace: WorkspaceRecord): boolean => matchesQuery(view.query, workspace.title, workspace.directories?.join('\n') ?? workspace.path)
   const workspaceHits = visibleWorkspaces.filter((workspace) => view.scope === 'sessions' || !view.query || workspaceMatches(workspace))
 
   /** Persist view state so an unmount/remount keeps the user's place. */
@@ -585,9 +579,7 @@ export function WorkspaceBrowser({
 
   const confirmWorkspaceRename = async () => {
     const target = workspaceRenameTarget
-    // Save is disabled for both problems; the guard keeps a stale render from
-    // sending a request the Host would refuse anyway.
-    if (!target || workspaceTitleProblem(workspaceRenameValue, workspaces, target) !== null) return
+    if (!target || workspaceRenameProblem !== null) return
     setWorkspaceDialogBusy(true)
     setWorkspaceDialogError(null)
     try {
@@ -703,6 +695,12 @@ export function WorkspaceBrowser({
       canMoveUp={index > 0}
       canMoveDown={index >= 0 && index < registryOrdered.length - 1}
       onOpen={() => commitView({ workspaceId: workspace.workspaceId, scrollY: 0 })}
+      onContextMenu={openWorkspaceMenu && (event => {
+        event.preventDefault()
+        const rect = event.currentTarget.getBoundingClientRect()
+        openWorkspaceMenu(workspace, event.clientX || event.clientY
+          ? { x: event.clientX, y: event.clientY } : { x: rect.left, y: rect.bottom })
+      })}
       onTogglePin={() => toggleWorkspacePin(workspace.workspaceId)}
       onHide={() => toggleWorkspaceHidden(workspace.workspaceId)}
       onMove={(delta) => void moveWorkspace(workspace.workspaceId, delta)}
@@ -734,6 +732,14 @@ export function WorkspaceBrowser({
     ? <p className="wb-container wb-empty">正在加载工作区…</p>
     : details
       ? <section className="wb-container wb-section">
+        {details.directories && (details.directories.length > 1 || !!details.unavailable?.length) &&
+          <details className="wb-directories" open={!!details.unavailable?.length}>
+            <summary>工作区目录（{details.directories.length}）{details.unavailable?.length ? ` · ${details.unavailable.length} 个不可用` : null}</summary>
+            {details.directories.map((path, i) => <p key={path}>
+              {i === 0 ? '主目录' : '附加目录'} · <bdi>{path}</bdi>{details.unavailable?.includes(path) && <strong>（不可用）</strong>}
+            </p>)}
+          </details>
+        }
         {heading('会话', `${detailRows.length} 项`)}
         {renderSessionList(detailRows)}
         {detailRows.length === 0 && <p className="wb-empty">没有符合当前搜索与筛选条件的会话。</p>}
@@ -839,6 +845,10 @@ export function WorkspaceBrowser({
             }}>
               <CopyIcon size={15} />
             </button>
+            {openWorkspaceMenu && <button type="button" aria-haspopup="menu" title="编辑目录、归档全部会话等 DSH 操作" onClick={event => {
+              const rect = event.currentTarget.getBoundingClientRect()
+              openWorkspaceMenu(details, { x: rect.left, y: rect.bottom })
+            }}>工作区操作 ▾</button>}
           </p>}
         </div>
         <div className="wb-head-actions">
@@ -1006,7 +1016,7 @@ export function WorkspaceBrowser({
       value={workspaceRenameValue}
       busy={workspaceDialogBusy}
       invalid={workspaceRenameProblem !== null}
-      error={workspaceRenameError}
+      error={workspaceDialogError}
       onChange={(value) => { setWorkspaceRenameValue(value); setWorkspaceDialogError(null) }}
       onConfirm={() => void confirmWorkspaceRename()}
       onClose={() => { setWorkspaceRenameTarget(null); setWorkspaceDialogError(null) }}
@@ -1023,6 +1033,7 @@ export function WorkspaceBrowser({
       error={addWorkspaceError}
       browseRequest={addWorkspaceBrowseRequest}
       onPickDirectory={() => void chooseWorkspaceDirectory()}
+      onCreateDirectory={uiWorkspace.createDirectory}
       onListDirectory={(target, signal) => uiWorkspace.listDirectory(target, signal)}
       onSubmit={(path) => void confirmAddWorkspace(path)}
       onClose={closeAddWorkspace}

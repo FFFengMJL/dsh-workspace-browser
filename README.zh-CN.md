@@ -38,7 +38,7 @@
 ### 从 Release 压缩包安装（推荐）
 
 1. 打开一个**已发布**的 Release，复制其 `.tgz` 附件地址，例如
-   `https://github.com/FFFengMJL/dsh-workspace-browser/releases/download/v0.8.1/dsh-workspace-browser-0.8.1.tgz`。
+   `https://github.com/FFFengMJL/dsh-workspace-browser/releases/download/v0.9.0/dsh-workspace-browser-0.9.0.tgz`。
    草稿状态的 Release 不提供可下载附件，发布后该地址才会生效。
 2. 安装到运行 Web 界面的 profile：
 
@@ -58,8 +58,8 @@ DSH 支持用 npm 包名、git 地址或压缩包地址安装插件。本项目�
 ```sh
 curl -fLO <压缩包地址>
 curl -fLO <压缩包地址>.sha256
-sha256sum -c dsh-workspace-browser-0.8.1.tgz.sha256
-dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.8.1.tgz"
+sha256sum -c dsh-workspace-browser-0.9.0.tgz.sha256
+dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.9.0.tgz"
 ```
 
 ### 从本地源码安装（开发用）
@@ -70,7 +70,13 @@ dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.8.1.tgz"
 
 ### 兼容性
 
-0.8.1 针对 DSH `0.3.0-rc.1` 构建，允许加载范围为 `>=0.3.0-rc.1 <0.3.1-0`。插件使用宿主提供的 React 19 和独立的 `uiSession.sessionStatus` 服务。DSH `>=0.2.1-rc.5 <0.2.3-0` 用户请使用 [v0.4.3](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.4.3)。允许加载不代表已测试未来版本，自动检查也不等于真实 GUI 验证。`./client` 导出需要 DSH 模块加载器。
+DSH 0.3.0-rc.1 用户请继续使用 [v0.8.1](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.8.1)。新版发布前请从源码构建。
+
+右键点击工作区卡片标题，或在详情页点击「工作区操作」，可打开 DSH 原生菜单。可用操作由宿主权限决定，包括编辑工作区名称和目录、归档全部会话、删除工作区。**整区归档不受当前筛选限制**，有运行中的任务时由宿主拒绝，不会自动停止任务。
+
+工作区可以同名或共用主目录。详情页列出默认环境的主目录和附加目录，并标注宿主报告的不可用目录。总览、快速切换和增强选择器均可搜索附加路径；按父目录分组和复制路径仍使用主目录。
+
+0.9.0 针对 DSH `0.4.0-rc.1` 构建，允许加载范围为 `>=0.4.0-rc.1 <0.4.1-0`。插件使用宿主提供的 React 19 和独立的 `uiSession.sessionStatus` 服务。DSH `>=0.2.1-rc.5 <0.2.3-0` 用户请使用 [v0.4.3](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.4.3)。允许加载不代表已测试未来版本，自动检查也不等于真实 GUI 验证。`./client` 导出需要 DSH 模块加载器。
 
 客户端包内置 `pinyin-pro` 3.29.5（MIT）用于全拼与首字母索引；其版权与许可文本见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
@@ -80,7 +86,7 @@ dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.8.1.tgz"
 - 分组、排序、归档筛选、子代理可见性、工作区 pin／隐藏、“简化原生会话树”与“增强原生工作区选择器”保存在插件自有版本化浏览器键 `dsh-workspace-browser.preferences.v1`；已打开会话 ID 顺序独立保存在 `dsh-workspace-browser.opened-sessions.v1`。两者均不保存会话标题、路径或正文；同源标签页通过本地与存储事件同步。由于 `localStorage` 不提供事务式读改写，极窄的同时写入窗口仍可能发生最后写入覆盖；浏览器拒绝写入时退化为当前页面内存状态。偏好解析会忽略旧版本保存的密度字段，保留 schema 与其他偏好。搜索、详情页、筛选展开状态和滚动位置仍是临时状态。
 - 重命名通过公开 `ctx.remote.session.rename`；本插件不改写会话日志。活跃会话归档会先显示确认框，再通过原生工作区服务请求停止并归档；DSH 仍负责最终执行与拒绝处理。
 - fork 成功后可从提示条打开新会话；不自动切换会话。
-- 添加工作区使用与 DSH 原生目录流程相同的选择链：已安装的桌面桥接（`__DSH_DIRECTORY_PICKER__.pick()`）优先，否则调用公开的 `uiWorkspace.pickDirectory()`；选定路径再通过 `workspaces.create({ path })` 注册。选择器打开在运行 DSH 的主机桌面，不一定是远程浏览器所在电脑；是否可用取决于 Host 的目录选择后端与桌面环境；桥接返回既不是非空路径也不是 `null` 时按错误处理，不伪装成取消。取消不会产生变更。选择器拒绝时，插件在错误中保留原始原因，并立即发起一次 `uiWorkspace.listDirectory`，使仅支持应用内浏览的组合无需再点一次即可使用；重试、手动输入与浏览仍然可用，浏览失败单独展示，注册失败不会被误报为选择器失败。路径必须是主机上的现有目录，规范化、存在性、权限与重复路径复用都由 Host 决定；插件不创建目录、不扫描磁盘。物理删除／迁移会话、旧工作区归属修复仍不在插件范围内。
+- 添加工作区使用与 DSH 原生目录流程相同的选择链：已安装的桌面桥接（`__DSH_DIRECTORY_PICKER__.pick()`）优先，否则调用公开的 `uiWorkspace.pickDirectory()`；选定路径再通过 `workspaces.create({ path })` 注册。选择器打开在运行 DSH 的主机桌面，不一定是远程浏览器所在电脑；是否可用取决于 Host 的目录选择后端与桌面环境；桥接返回既不是非空路径也不是 `null` 时按错误处理，不伪装成取消。取消不会产生变更。选择器拒绝时，插件在错误中保留原始原因，并立即发起一次 `uiWorkspace.listDirectory`，使仅支持应用内浏览的组合无需再点一次即可使用；重试、手动输入与浏览仍然可用，浏览失败单独展示，注册失败不会被误报为选择器失败。路径必须是主机上的现有目录，规范化、存在性、权限与重复路径复用都由 Host 决定；可在浏览结果中显式新建子文件夹（`uiWorkspace.createDirectory`），然后单独确认注册。取消注册不会删除已创建的文件夹。插件不扫描磁盘。物理删除／迁移会话、旧工作区归属修复仍不在插件范围内。
 - “简化原生会话树”通过较低优先级的 `sidebar.workspaces` 注册遮蔽整个原生工作区／会话浏览区域（标题、搜索、列表与其弹窗）。遮蔽期间原生搜索与“添加工作区”快捷键仍属于原生注册，可能找不到可见界面；需要这些能力或会话正文搜索时，在插件面板的设置中关闭该开关。这是可选的精简导航模式，不宣称完整替代原生树。
 - “增强原生工作区选择器”通过较低优先级的 `conversation.hero.workspace` 注册替换原生选择弹层，但保留原生触发按钮、页面与 `onPick` 的会话切换语义。替换注册不声明 `conversation.hero.workspace.directoryFlow` 子 slot：原生选择器已声明该子 slot，重复声明会被 slot 注册表拒绝；因此“添加工作区…”改走插件已有的公开目录服务（`uiWorkspace.pickDirectory()` / `listDirectory()` 与 `workspaces.create`），提供桌面桥接／Host 选择器、手动路径与应用内浏览；选择器拒绝时对话框会直接开始加载主机目录。拼音使用 `pinyin-pro` 的默认读音，不做多音字全组合、错别字纠正或路径转写；路径按原文子串匹配。搜索只读工作区目录元数据，不扫描磁盘或读取会话正文。
 - 简化侧栏只记录实际进入的会话，不补齐历史。分组可折叠并记忆，切换会话时自动展开并定位。按组移除只清理本地可见快捷入口，不操作会话。子代理和归档会话不展示；在面板取消归档后，保留的入口重新出现。

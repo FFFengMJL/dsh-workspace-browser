@@ -35,6 +35,8 @@ const listing: DirectoryListingInfo = {
 }
 
 interface PanelOverrides {
+  openWorkspaceMenu?: BrowserServices['openWorkspaceMenu']
+  createDirectory?: BrowserServices['uiWorkspace']['createDirectory']
   readonly catalog?: Pick<BrowserServices, 'workspaces' | 'sessions' | 'sessionStatus'>
   readonly pickDirectory?: () => Promise<string | null>
   readonly listDirectory?: (path: string | undefined, signal: AbortSignal) => Promise<DirectoryListingInfo>
@@ -54,7 +56,9 @@ function renderPanel(overrides: PanelOverrides = {}) {
     sessionStatus: source(new Map()),
     workspaces: source<WorkspaceCatalogSnapshot>({ items: [], phase: 'ready', state: 'idle' }),
     sessions: source<SessionCatalogSnapshot>({ ids: [], byId: {}, phase: 'ready' }),
+    openWorkspaceMenu: overrides.openWorkspaceMenu,
     uiWorkspace: {
+      createDirectory: overrides.createDirectory,
       pickDirectory,
       openSession: () => {},
       startSession: () => {},
@@ -195,4 +199,43 @@ describe('panel add workspace flow', () => {
     await waitFor(() => expect(pickDirectory).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(listDirectory).toHaveBeenCalledTimes(2))
   })
+})
+
+it('opens the native menu for the matching environment, even with shared names and main paths', () => {
+  const openWorkspaceMenu = vi.fn()
+  const items = ['a', 'b'].map(id => ({ workspaceId: id, title: '同名', path: '/main', sessionIds: [id],
+    directories: ['/main', `/extra/${id}`], unavailable: id === 'b' ? ['/extra/b'] : [] }))
+  renderPanel({ openWorkspaceMenu, catalog: {
+    workspaces: source<WorkspaceCatalogSnapshot>({ items, phase: 'ready' }),
+    sessions: source<SessionCatalogSnapshot>({ ids: ['a', 'b'], byId: { a: { id: 'a' }, b: { id: 'b' } }, phase: 'ready' }),
+    sessionStatus: source(new Map()),
+  } })
+  fireEvent.change(screen.getByPlaceholderText(/搜索工作区、路径/), { target: { value: '/extra/b' } })
+  const card = screen.getByText('同名').closest('button')!
+  expect(card.textContent).toContain('目录不可用')
+  fireEvent.contextMenu(card, { clientX: 24, clientY: 30 })
+  expect(openWorkspaceMenu).toHaveBeenCalledWith(items[1], { x: 24, y: 30 })
+  fireEvent.click(card)
+  expect(screen.getByText('/extra/b')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /工作区操作/ }))
+  expect(openWorkspaceMenu).toHaveBeenLastCalledWith(items[1], expect.anything())
+  fireEvent.click(screen.getByRole('button', { name: /所有工作区/ }))
+  fireEvent.change(screen.getByPlaceholderText(/搜索工作区、路径/), { target: { value: '' } })
+})
+
+it('creates only one child using the listed parent and waits for separate registration', async () => {
+  const createDirectory = vi.fn(async () => '/canonical/child')
+  const { create } = renderPanel({ createDirectory, pickDirectory: async () => { throw new Error('unavailable') },
+    listDirectory: async path => ({ ...listing, path: path ?? listing.path }) })
+  fireEvent.click(addWorkspaceButton())
+  const input = await screen.findByLabelText('新文件夹名称')
+  const button = screen.getByRole('button', { name: '新建文件夹' })
+  fireEvent.change(input, { target: { value: '../child' } })
+  fireEvent.click(button)
+  expect(createDirectory).not.toHaveBeenCalled()
+  fireEvent.change(input, { target: { value: 'child' } })
+  fireEvent.click(button)
+  expect(await screen.findByDisplayValue('/canonical/child')).toBeTruthy()
+  expect(createDirectory).toHaveBeenCalledWith(listing.path, 'child')
+  expect(create).not.toHaveBeenCalled()
 })

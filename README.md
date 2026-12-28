@@ -40,7 +40,7 @@ The plugin is not published to npm. Releases ship as prebuilt tarballs attached 
 ### From a release tarball (recommended)
 
 1. Open a **published** release and copy its `.tgz` asset URL, for example
-   `https://github.com/FFFengMJL/dsh-workspace-browser/releases/download/v0.8.1/dsh-workspace-browser-0.8.1.tgz`.
+   `https://github.com/FFFengMJL/dsh-workspace-browser/releases/download/v0.9.0/dsh-workspace-browser-0.9.0.tgz`.
    Draft releases expose no downloadable assets, so their URLs only resolve after publication.
 2. Install it into the profile that runs the Web UI:
 
@@ -60,8 +60,8 @@ Optional integrity check before installing:
 ```sh
 curl -fLO <tarball-url>
 curl -fLO <tarball-url>.sha256
-sha256sum -c dsh-workspace-browser-0.8.1.tgz.sha256
-dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.8.1.tgz"
+sha256sum -c dsh-workspace-browser-0.9.0.tgz.sha256
+dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.9.0.tgz"
 ```
 
 ### From a local checkout (development)
@@ -72,7 +72,13 @@ dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.8.1.tgz"
 
 ### Compatibility
 
-Version 0.8.1 targets DSH `0.3.0-rc.1` and admits `>=0.3.0-rc.1 <0.3.1-0`. It uses React 19 from the Host and the separate `uiSession.sessionStatus` service. For DSH `>=0.2.1-rc.5 <0.2.3-0`, use [v0.4.3](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.4.3). Admission does not imply testing of future releases. Automated tests are separate from live GUI verification. The `./client` export requires the DSH module loader.
+For DSH 0.3.0-rc.1 use [v0.8.1](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.8.1). Build from source until the new release is published.
+
+Right-click a workspace card title or choose **工作区操作** in its detail view for the native DSH menu. Host permissions determine which actions appear, including editing the title and directories, archiving all sessions, and removing a workspace. **Archive all ignores the current filters**; the Host refuses the operation if work is running instead of stopping it.
+
+Workspaces may share titles or main paths. Details show the main and additional directories of the default environment and flag directories reported unavailable by the Host. The overview, quick switcher and enhanced picker search additional paths. Parent grouping and copy-path still use the main directory.
+
+Version 0.9.0 targets DSH `0.4.0-rc.1` and admits `>=0.4.0-rc.1 <0.4.1-0`. It uses React 19 from the Host and the separate `uiSession.sessionStatus` service. For DSH `>=0.2.1-rc.5 <0.2.3-0`, use [v0.4.3](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.4.3). Admission does not imply testing of future releases. Automated tests are separate from live GUI verification. The `./client` export requires the DSH module loader.
 
 The client bundle includes `pinyin-pro` 3.29.5 (MIT) for full-pinyin and initials indexing; its copyright and license text are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -82,7 +88,7 @@ The client bundle includes `pinyin-pro` 3.29.5 (MIT) for full-pinyin and initial
 - Grouping, ordering, archive filter, subagent visibility, workspace pin/hide, the simplified-sidebar preference, and the enhanced-picker preference persist under the plugin-owned versioned browser key `dsh-workspace-browser.preferences.v1`; opened-session IDs have a separate key, `dsh-workspace-browser.opened-sessions.v1`. Neither stores session titles, paths, or bodies. Same-origin tabs synchronize through local and storage events, with an unavoidable narrow last-writer race because localStorage does not offer transactional read-modify-write; writes refused by the browser fall back to in-memory state. The preference schema remains unchanged; an old saved density field is ignored while every other preference is preserved. Search, detail view, filter expansion, and scroll position remain temporary.
 - Rename uses the public `ctx.remote.session.rename` endpoint without rewriting session logs. Archiving a running session requires an in-page confirmation and then requests stop-and-archive through the native workspace service.
 - Forking does not navigate automatically; the result notice offers an explicit open action.
-- Adding a workspace uses the same chooser chain as DSH's native flow: an installed desktop bridge (`__DSH_DIRECTORY_PICKER__.pick()`) wins, otherwise the public `uiWorkspace.pickDirectory()` is called; the selected path is then registered through `workspaces.create({ path })`. The chooser opens on the DSH host display (not necessarily the remote browser's computer) and depends on the host's configured picker backend and desktop environment; a bridge answer that is neither a non-blank path nor `null` is reported as an error instead of being treated as cancellation. Cancellation has no effect. If the chooser refuses, the add dialog opens, keeps the raw refusal in its message, and immediately starts one `uiWorkspace.listDirectory` request so a browse-only composition is usable without another click; retry, manual entry, and browsing stay available, a failed listing is shown separately from the chooser error, and registration failures are never reported as chooser failures. The path must be an existing host directory; canonicalization, existence, permissions, and repeat-path reuse remain Host decisions. The plugin does not create directories or scan disk. Session deletion/migration and repair of old session ownership remain out of scope.
+- Adding a workspace uses the same chooser chain as DSH's native flow: an installed desktop bridge (`__DSH_DIRECTORY_PICKER__.pick()`) wins, otherwise the public `uiWorkspace.pickDirectory()` is called; the selected path is then registered through `workspaces.create({ path })`. The chooser opens on the DSH host display (not necessarily the remote browser's computer) and depends on the host's configured picker backend and desktop environment; a bridge answer that is neither a non-blank path nor `null` is reported as an error instead of being treated as cancellation. Cancellation has no effect. If the chooser refuses, the add dialog opens, keeps the raw refusal in its message, and immediately starts one `uiWorkspace.listDirectory` request so a browse-only composition is usable without another click; retry, manual entry, and browsing stay available, a failed listing is shown separately from the chooser error, and registration failures are never reported as chooser failures. The path must be an existing host directory; canonicalization, existence, permissions, and repeat-path reuse remain Host decisions. In the browser, explicitly create a child folder with `uiWorkspace.createDirectory`, then confirm registration separately. Cancelling registration does not remove a created folder. The plugin does not scan disk. Session deletion/migration and repair of old session ownership remain out of scope.
 - "Simplify native session tree" shadows the whole native workspace/session area (header, search, list, and its dialogs) through a lower-priority `sidebar.workspaces` registration. While shadowed, the native search and add-workspace shortcuts still belong to the native registration and may target an unmounted view; turn the option off in the plugin panel's settings when you need them or native conversation-content search. It is an optional compact navigation mode, not a complete replacement for the native tree.
 - "Enhance native workspace picker" replaces the picker popover through a lower-priority `conversation.hero.workspace` registration while preserving the native trigger, page, and `onPick` session-transfer semantics. The replacement deliberately does not declare the `conversation.hero.workspace.directoryFlow` child slot: the native picker already declares it, and a second declaration is rejected by the slot registry. Its "Add workspace…" action therefore uses the plugin's existing public directory services (`uiWorkspace.pickDirectory()` / `listDirectory()` and `workspaces.create`), offering the desktop-bridge/Host chooser, manual path entry, and in-app browsing; a refused chooser opens the dialog already loading Host directories. Pinyin uses `pinyin-pro` default readings; there is no polyphonic-combination expansion, typo correction, or path transliteration. Paths match by literal substring. Search reads workspace catalog metadata only and never scans disk or conversation bodies.
 - The compact sidebar records visits without backfilling history. Groups remember collapse state and reveal the selected session on navigation. Clearing a group removes only visible local shortcuts, never sessions. Delegated subagents and archived sessions are omitted; retained shortcuts reappear after unarchiving in the panel.

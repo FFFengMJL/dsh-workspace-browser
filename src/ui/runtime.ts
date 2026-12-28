@@ -144,17 +144,7 @@ export function readSessionSelection(
   return { currentSessionId, known: true }
 }
 
-/**
- * User-facing text for a rejected Workspace command.
- *
- * The client service funnels every Host refusal through `commandError`, which
- * flattens the structured `RemoteFailure` into
- * `workspace <operation> failed: <code>: <message>`. The code survives only in
- * that string, so it is recovered from there; an unrecognized shape falls back
- * to the Host text instead of inventing a reason. The dialog pre-checks the two
- * avoidable refusals (blank and duplicate titles) so this is the rare path: a
- * lost race, or a workspace removed in another tab.
- */
+/** Map structured refusals, retaining the older flattened error fallback. */
 const WORKSPACE_FAILURE_TEXT: Readonly<Record<string, string>> = {
   'workspace/name-conflict': '该名称已被其他工作区使用，请换一个。',
   'gateway/bad-request': '工作区名称不能为空。',
@@ -164,7 +154,8 @@ const WORKSPACE_FAILURE_TEXT: Readonly<Record<string, string>> = {
 
 export function workspaceFailureMessage(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error)
-  const code = /^workspace [a-z ]+ failed: ([^:\s]+):/.exec(raw)?.[1]
+  const structured = (error as { rpcError?: { code?: unknown } } | null)?.rpcError?.code
+  const code = typeof structured === 'string' ? structured : /^workspace [a-z ]+ failed: ([^:\s]+):/.exec(raw)?.[1]
   return (code !== undefined ? WORKSPACE_FAILURE_TEXT[code] : undefined) ?? raw
 }
 
@@ -218,6 +209,9 @@ export function normalizeDirectoryListing(raw: unknown): DirectoryListingInfo {
 /** User-facing text for a refused directory listing. */
 const DIRECTORY_FAILURE_TEXT: Readonly<Record<string, string>> = {
   'directory-picker/unavailable': '当前 DSH 运行环境未启用应用内目录浏览，请直接输入主机上的绝对目录路径。',
+  'directory-picker/unreadable': '无法读取该主机目录，请检查路径及权限。',
+  'directory-picker/exists': '该目录下已有同名文件或文件夹。',
+  'directory-picker/create-failed': '无法新建文件夹，请检查名称和写入权限。',
   'directory-picker/not-found': '该目录不存在或无法访问。',
   'directory-picker/not-a-directory': '该路径不是目录。',
   'directory-picker/denied': '没有读取该目录的权限。',
@@ -268,6 +262,7 @@ export interface WorkspaceActions {
   unpinSession(sessionId: string): Promise<void>
   /** @returns the created child session id. */
   forkSession(sessionId: string): Promise<string>
+  createDirectory?(parent: string, name: string): Promise<string>
   /**
    * List one Host directory level for the add-workspace dialog.
    *
@@ -326,14 +321,25 @@ export interface WorkspaceRegistryActions {
   delete(workspaceId: string): Promise<void>
 }
 
-/** The host context surface this plugin actually touches. */
+interface EnvironmentRow {
+  readonly environmentId: string
+  readonly resources: readonly { readonly kind: string; readonly path: string }[]
+}
+
+interface MenuPoint { x: number; y: number }
+
 export interface PluginRuntime {
+  contextMenus?: {
+    open(target: { kind: 'workspace'; value: { workspaceId: string; path: string; displayTitle: string } }, point: MenuPoint): void
+  }
   slots: {
     inject(name: string, factory: () => unknown): void
     register(options: Record<string, unknown>, component: unknown): unknown
   }
   workspaces: {
     list: Source<WorkspaceCatalogSnapshot>
+    environments?: Source<readonly EnvironmentRow[]>
+    unavailableDirectories?: Source<ReadonlySet<string>>
     insertBefore(workspaceId: string, beforeWorkspaceId?: string): Promise<void>
     create(input: { path: string }): Promise<{
       readonly workspaceId: string
@@ -369,6 +375,7 @@ export interface PluginRuntime {
 
 /** Props injected into {@link import('./WorkspaceBrowser.js').WorkspaceBrowser}. */
 export interface BrowserServices {
+  openWorkspaceMenu?(workspace: WorkspaceRecord, point: MenuPoint): void
   readonly sessionStatus: PluginRuntime['uiSession']['sessionStatus']
   readonly workspaces: Source<WorkspaceCatalogSnapshot>
   readonly sessions: Source<SessionCatalogSnapshot>
@@ -387,7 +394,10 @@ export interface BrowserServices {
 export function createBrowserServices(runtime: PluginRuntime): BrowserServices {
   const ui = runtime.uiWorkspace
   return {
-    workspaces: runtime.workspaces.list,
+    workspaces: workspaceCatalog(runtime.workspaces),
+    openWorkspaceMenu: runtime.contextMenus && (({ workspaceId, title, path }, point) => runtime.contextMenus?.open({
+      kind: 'workspace', value: { workspaceId, path, displayTitle: title },
+    }, point)),
     sessions: runtime.sessions.list,
     sessionStatus: runtime.uiSession.sessionStatus,
     // Delegate instead of spreading: the Host service may expose prototype
@@ -472,6 +482,7 @@ export function createBrowserServices(runtime: PluginRuntime): BrowserServices {
       pinSession: (sessionId) => ui.pinSession(sessionId),
       unpinSession: (sessionId) => ui.unpinSession(sessionId),
       forkSession: (sessionId) => ui.forkSession(sessionId),
+      createDirectory: ui.createDirectory?.bind(ui),
       listDirectory: async (path, signal) => {
         try {
           return normalizeDirectoryListing(await ui.listDirectory(path, signal))
@@ -519,6 +530,39 @@ export function createBrowserServices(runtime: PluginRuntime): BrowserServices {
       if (!result?.ok) {
         throw new Error(result?.error?.message ?? result?.error?.code ?? 'DSH 拒绝了重命名请求')
       }
+    },
+  }
+}
+
+/** Join the independently published environment and availability feeds by ID, never by path. */
+export function workspaceCatalog({ list, environments, unavailableDirectories }: PluginRuntime['workspaces']): Source<WorkspaceCatalogSnapshot> {
+  if (!environments) return list
+  let previous: WorkspaceCatalogSnapshot | undefined
+  let saved: readonly EnvironmentRow[] | undefined
+  let missing: ReadonlySet<string> | undefined
+  let result: WorkspaceCatalogSnapshot
+  return {
+    subscribe(listener) {
+      const disposers = [list.subscribe(listener), environments.subscribe(listener), unavailableDirectories?.subscribe(listener)]
+      return () => disposers.forEach(dispose => dispose?.())
+    },
+    getSnapshot() {
+      const snapshot = list.getSnapshot()
+      const rows = environments.getSnapshot()
+      const unavailable = unavailableDirectories?.getSnapshot()
+      if (previous === snapshot && saved === rows && missing === unavailable) return result
+      previous = snapshot
+      saved = rows
+      missing = unavailable
+      const byId = new Map(rows.map(row => [row.environmentId, row.resources]))
+      const items = snapshot.items?.map(workspace => {
+        const resources = workspace.defaultEnvironmentId ? byId.get(workspace.defaultEnvironmentId) : undefined
+        const paths = resources?.filter(resource => resource.kind === 'dir').map(resource => resource.path) ?? []
+        const directories = [workspace.path, ...paths.filter(path => path !== workspace.path)]
+        return { ...workspace, directories, unavailable: directories.filter(path => unavailable?.has(path)) }
+      })
+      result = items ? { ...snapshot, items } : snapshot
+      return result
     },
   }
 }

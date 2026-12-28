@@ -76,7 +76,7 @@ vm.runInNewContext(source, { window: browserWindow })
 assert.equal(definition?.id, 'dsh-workspace-browser', `${label} registers under an unexpected module id`)
 const plugin = definition.factory(createRequire(import.meta.url))
 assert.equal(typeof plugin.apply, 'function', `${label} does not export apply()`)
-assert.deepEqual([...plugin.inject], ['slots', 'sessions', 'workspaces', 'remote', 'remote.session', 'uiWorkspace', 'uiSession', 'uiSession.sessionStatus', 'layout'])
+assert.deepEqual([...plugin.inject], ['slots', 'contextMenus', 'sessions', 'workspaces', 'remote', 'remote.session', 'uiWorkspace', 'uiSession', 'uiSession.sessionStatus', 'layout'])
 
 // The host entry is an ordinary ESM module; DSH imports it before any client
 // code runs. It must stay importable and side-effect free.
@@ -87,7 +87,9 @@ host.apply()
 /** Fake Cordis context: records slot registrations instead of rendering them. */
 const registrations = []
 const entries = []
+let menu
 const runtime = {
+  contextMenus: { open: (target, point) => { menu = { target, point } } },
   workspaces: {
     list: { getSnapshot: () => ({ items: [] }), subscribe: () => () => {} },
     insertBefore: async () => {},
@@ -202,6 +204,7 @@ disposePicker()
 // path fails here instead of at the first user click.
 const services = main.options.inject()
 assert.deepEqual(Object.keys(services).sort(), [
+  'openWorkspaceMenu',
   'renameSession',
   'sessionStatus',
   'sessions',
@@ -215,6 +218,10 @@ await assert.rejects(() => services.renameSession('session-1', 'title'), /denied
 
 const created = await services.workspaceController.create('/srv/app')
 assert.equal(created.workspaceId, 'w1')
+services.openWorkspaceMenu(created, { x: 2, y: 3 })
+assert.deepEqual({ ...menu.target.value }, { workspaceId: 'w1', path: '/srv/app', displayTitle: 'demo' })
+assert.equal(menu.target.kind, 'workspace')
+assert.equal(menu.point.y, 3)
 assert.equal(created.path, '/srv/app')
 const pickedPath = await services.uiWorkspace.pickDirectory()
 assert.equal(pickedPath, '/srv/picked')

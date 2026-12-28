@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react'
 import { createLatestRequest, matchesQuery, type WorkspaceRecord } from '../logic.js'
-import type { DirectoryListingInfo } from './runtime.js'
+import { directoryFailureMessage, type DirectoryListingInfo } from './runtime.js'
 import { FolderIcon } from './icons.js'
 
 interface DialogProps {
@@ -208,6 +208,7 @@ export interface AddWorkspaceDialogProps {
   error?: string | null
   /** Retry the DSH native directory chooser. */
   onPickDirectory(): void
+  onCreateDirectory?(parent: string, name: string): Promise<string>
   /** List one Host directory; rejects with a user-facing message. */
   onListDirectory(path: string | undefined, signal: AbortSignal): Promise<DirectoryListingInfo>
   /**
@@ -235,7 +236,8 @@ export interface AddWorkspaceDialogProps {
  * slow listing cannot overwrite a newer directory or a dialog already closed.
  */
 export function AddWorkspaceDialog({
-  busy,
+  busy: submitting,
+  onCreateDirectory,
   error,
   onPickDirectory,
   onListDirectory,
@@ -264,6 +266,7 @@ export function AddWorkspaceDialog({
     try {
       const next = await onListDirectory(target, controller.signal)
       if (!requestGate.current.isCurrent(request)) return
+      setFolder('')
       setListing(next)
       setPath(next.path)
     } catch (caught) {
@@ -272,6 +275,28 @@ export function AddWorkspaceDialog({
       setListingError(caught instanceof Error ? caught.message : String(caught))
     } finally {
       if (requestGate.current.isCurrent(request)) setListingBusy(false)
+    }
+  }
+
+  const [folder, setFolder] = useState('')
+  const [creating, setCreating] = useState(false)
+  const busy = submitting || creating
+  const name = folder.trim()
+  const validName = !!name && name !== '.' && name !== '..' && !/[\\/\0]/.test(name)
+  const createFolder = async () => {
+    if (!listing || !onCreateDirectory || !validName || busy || listingBusy || path !== listing.path) return
+    setCreating(true)
+    setListingError(null)
+    try {
+      const created = await onCreateDirectory(listing.path, name)
+      setFolder('')
+      setPath(created)
+      setListing(null)
+      await load(created)
+    } catch (error) {
+      setListingError(directoryFailureMessage(error))
+    } finally {
+      setCreating(false)
     }
   }
 
@@ -308,11 +333,12 @@ export function AddWorkspaceDialog({
     footer={<>
       <button type="button" disabled={busy} onClick={onClose}>取消</button>
       <button type="button" disabled={busy} onClick={onPickDirectory}>重新选择系统目录</button>
-      <button className="wb-primary" type="button" disabled={!canSubmit} onClick={submit}>{busy ? '正在添加…' : '添加工作区'}</button>
+      <button className="wb-primary" type="button" disabled={!canSubmit} onClick={submit}>{submitting ? '正在添加…' : '添加工作区'}</button>
     </>}
   >
     <label className="wb-field">主机目录路径
       <input
+        disabled={busy}
         value={path}
         onChange={(event) => setPath(event.target.value)}
         onKeyDown={(event) => { if (event.key === 'Enter') submit() }}
@@ -324,7 +350,7 @@ export function AddWorkspaceDialog({
     <p className="wb-hint">DSH 会规范化路径、检查目录是否存在，并在重复添加时复用已有工作区。</p>
 
     <div className="wb-browse-head">
-      <button type="button" className="wb-secondary-inline" disabled={listingBusy} onClick={() => void load(trimmed || undefined)}>
+      <button type="button" className="wb-secondary-inline" disabled={busy || listingBusy} onClick={() => void load(trimmed || undefined)}>
         {listingBusy ? '正在读取…' : '浏览主机目录'}
       </button>
       {listing && !listingBusy && <span className="wb-browse-path" title={listing.path}>{listing.path}</span>}
@@ -333,11 +359,21 @@ export function AddWorkspaceDialog({
     {listingError && <p className="wb-error" role="alert">{listingError}</p>}
 
     {listing && !listingBusy && <section className="wb-browse" aria-label="主机目录浏览">
+      {onCreateDirectory && path === listing.path && <div className="wb-browse-head">
+        <label className="wb-field">新文件夹名称
+          <input value={folder} disabled={busy} onChange={event => setFolder(event.target.value)} />
+        </label>
+        <button className="wb-secondary-inline" type="button" disabled={busy || !validName} onClick={() => void createFolder()}>
+          {creating ? '正在创建…' : '新建文件夹'}
+        </button>
+      </div>}
+      {onCreateDirectory && path === listing.path && <p className="wb-hint">将在上述主机目录中创建，取消添加工作区不会删除文件夹。</p>}
       {listing.crumbs.length > 0 && <div className="wb-browse-crumbs">
         {listing.crumbs.map((crumb) => <button
           key={crumb.path}
           type="button"
           className="wb-browse-crumb"
+          disabled={busy}
           title={crumb.path}
           onClick={() => void load(crumb.path)}
         >{crumb.name}</button>)}
@@ -346,7 +382,7 @@ export function AddWorkspaceDialog({
         ? <p className="wb-hint">此目录没有可进入的子目录。</p>
         : <ul className="wb-browse-list">
           {listing.entries.map((entry) => <li key={entry.path}>
-            <button type="button" className="wb-browse-entry" title={entry.path} onClick={() => void load(entry.path)}>
+            <button type="button" className="wb-browse-entry" disabled={busy} title={entry.path} onClick={() => void load(entry.path)}>
               <FolderIcon /><span>{entry.name}</span>
               {entry.hidden === true && <span className="wb-browse-hidden">隐藏目录</span>}
             </button>
@@ -399,7 +435,7 @@ export function HiddenWorkspacesDialog({
   // Derive the live selection instead of pruning state in an effect: another
   // tab may restore a workspace while this dialog is open.
   const activeSelection = selected.filter((id) => available.has(id))
-  const matches = hidden.filter((workspace) => matchesQuery(query, workspace.title, workspace.path))
+  const matches = hidden.filter((workspace) => matchesQuery(query, workspace.title, workspace.directories?.join('\n') ?? workspace.path))
 
   const toggle = (id: string) => {
     setSelected((current) => current.includes(id)

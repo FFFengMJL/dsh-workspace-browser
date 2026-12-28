@@ -75,7 +75,7 @@ export function createWorkspaceSearchIndex(
       workspace,
       name,
       title: normalizeSearchText(name),
-      path: normalizeSearchText(workspace.path),
+      path: normalizeSearchText(workspace.directories?.join('\n') ?? workspace.path),
       pinyin: compactPinyin(full),
       initials: compactPinyin(first),
     }

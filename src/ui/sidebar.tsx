@@ -42,6 +42,7 @@ import {
 import {
   readSessionSelection,
   useSource,
+  workspaceCatalog,
   type ContextMenuTriggerProps,
   type PluginRuntime,
   type SessionCatalogSnapshot,
@@ -665,7 +666,7 @@ export function installSidebarEntry(runtime: PluginRuntime): void {
         {...props}
         layout={runtime.layout}
         sessionStatus={runtime.uiSession.sessionStatus}
-        workspaces={runtime.workspaces.list}
+        workspaces={workspaceCatalog(runtime.workspaces)}
         sessions={runtime.sessions.list}
         openSession={(sessionId) => runtime.uiWorkspace.openSession(sessionId)}
         startSession={(workspaceId) => runtime.uiWorkspace.startSession(workspaceId)}

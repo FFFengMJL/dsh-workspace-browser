@@ -271,6 +271,9 @@ export const styles: string = `
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
+.wb-directories { overflow-wrap: anywhere; font-size: 13px; margin-bottom: 12px; }
+.wb-directories summary { cursor: pointer; }
+.wb-directories strong { color: var(--wb-danger); }
 .wb-workspace-path { direction: rtl; text-align: left; }
 .wb-workspace-path, .wb-session-meta {
   max-width: 100%;

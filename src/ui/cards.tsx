@@ -26,6 +26,7 @@ export interface WorkspaceCardProps {
   canMoveUp: boolean
   canMoveDown: boolean
   onOpen(): void
+  onContextMenu?: React.MouseEventHandler<HTMLButtonElement>
   onTogglePin(): void
   onHide(): void
   onMove(delta: -1 | 1): void
@@ -163,18 +164,20 @@ export function CardMenu({ label, disabled, children, floating = false }: {
 
 export function WorkspaceCard({
   workspace, singleColumn, sessionCount, activity, pinned, manualOrder, canMoveUp, canMoveDown,
-  onOpen, onTogglePin, onHide, onMove, onRename, onDelete, onStartSession,
+  onOpen, onContextMenu, onTogglePin, onHide, onMove, onRename, onDelete, onStartSession,
 }: WorkspaceCardProps): React.JSX.Element {
   const moveHint = manualOrder ? undefined : '切换到“手动顺序”后可调整顺序'
   const moveUpDisabled = !manualOrder || !canMoveUp
   const moveDownDisabled = !manualOrder || !canMoveDown
 
   return <article className="wb-workspace" data-wb-project={workspace.workspaceId}>
-    <button className="wb-workspace-open" type="button" onClick={onOpen} title={workspace.title}>
+    <button className="wb-workspace-open" type="button" onClick={onOpen} onContextMenu={onContextMenu} title={workspace.title}>
       <span className="wb-workspace-title">{workspace.title}</span>
-      <span className="wb-workspace-path" title={workspace.path}><bdi dir="ltr">{workspace.path}</bdi></span>
+      <span className="wb-workspace-path" title={workspace.directories?.join('\n') ?? workspace.path}><bdi dir="ltr">{workspace.path}</bdi></span>
       <span className="wb-workspace-summary">
         <span className="wb-workspace-count">{sessionCount} 个会话</span>
+        {workspace.directories && workspace.directories.length > 1 && <span>{workspace.directories.length} 个目录</span>}
+        {!!workspace.unavailable?.length && <strong data-status="pending">目录不可用</strong>}
         {activity.pending > 0 && <strong data-status="pending">{activity.pending} 待处理</strong>}
         {activity.running > 0 && <span data-status="running">{activity.running} 运行中</span>}
         {activity.completed > 0 && <span data-status="completed">{activity.completed} 刚完成</span>}

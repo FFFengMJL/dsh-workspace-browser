@@ -213,6 +213,31 @@ describe('browser service adapter', () => {
     layout: overrides.layout ?? { panelInfo: source({ activePanelId: null }), selectPanel: () => {} },
   })
 
+  it('joins by environment ID and invalidates stable snapshots when only resources or availability change', () => {
+    const items = ['a', 'b'].map(id => ({ workspaceId: id, defaultEnvironmentId: `env-${id}`, title: '同名', path: '/main', sessionIds: [] }))
+    const host = runtime({ workspaces: source({ items }) })
+    const row = (path: string) => ({ environmentId: 'env-b', resources: [{ kind: 'dir', path: '/main' }, { kind: 'dir', path }] })
+    let rows = [row('/extra')]
+    let missing = new Set<string>()
+    const unsub = vi.fn()
+    const subscribe = vi.fn(() => unsub)
+    host.workspaces.environments = { getSnapshot: () => rows, subscribe }
+    host.workspaces.unavailableDirectories = { getSnapshot: () => missing, subscribe }
+    const { workspaces } = createBrowserServices(host)
+    const listener = vi.fn()
+    const dispose = workspaces.subscribe(listener)
+    expect(subscribe).toHaveBeenCalledWith(listener)
+    const first = workspaces.getSnapshot()
+    expect(workspaces.getSnapshot()).toBe(first)
+    expect(first.items?.map(w => w.directories)).toEqual([['/main'], ['/main', '/extra']])
+    rows = [row('/new')]
+    expect(workspaces.getSnapshot().items?.[1].directories).toEqual(['/main', '/new'])
+    missing = new Set(['/new'])
+    expect(workspaces.getSnapshot().items?.map(w => w.unavailable)).toEqual([[], ['/new']])
+    dispose()
+    expect(unsub).toHaveBeenCalledTimes(2)
+  })
+
   const mutableWorkspaces = (initial: ReturnType<PluginRuntime['workspaces']['list']['getSnapshot']>) => {
     let snapshot = initial
     const listeners = new Set<() => void>()

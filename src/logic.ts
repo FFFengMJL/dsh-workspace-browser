@@ -14,6 +14,9 @@
 /** One registered DSH workspace, reduced to the fields this browser renders. */
 export interface WorkspaceRecord {
   workspaceId: string
+  defaultEnvironmentId?: string
+  directories?: readonly string[]
+  unavailable?: readonly string[]
   title: string
   path: string
   sessionIds: readonly string[]
@@ -322,7 +325,7 @@ export function filterSessionIds(options: SessionFilterOptions): string[] {
     if (archivedFilter === 'active' && archived) return false
     if (archivedFilter === 'archived' && !archived) return false
     const owner = owners?.get(id)
-    return matchesQuery(query, session.title, session.displayTitle, session.id, owner?.title, owner?.path)
+    return matchesQuery(query, session.title, session.displayTitle, session.id, owner?.title, owner?.directories?.join('\n') ?? owner?.path)
   })
 
   const manualOrder = new Map(ids.map((id, index) => [id, index]))
@@ -452,35 +455,9 @@ export function splitHiddenWorkspaces(
   return { hidden, missingCount }
 }
 
-/**
- * Why a proposed workspace title cannot be saved.
- *
- * `blank` covers whitespace-only drafts and `duplicate` names another
- * registered workspace; both are refusals the Host would also produce.
- */
-export type WorkspaceTitleProblem = 'blank' | 'duplicate'
-
-/**
- * Pre-check one rename request against the rules the Host enforces.
- *
- * Mirrors the Host so the dialog can refuse before a round trip: the title is
- * trimmed, must not be blank, and must not equal another workspace's title —
- * exact string equality, case included, because the Host compares titles
- * verbatim. The workspace being renamed is excluded, so re-saving the current
- * name (or changing only its case) is allowed. The Host stays authoritative: a
- * title that passes here can still lose a race with another tab.
- *
- * @returns the first problem, or `null` when the title is submittable.
- */
-export function workspaceTitleProblem(
-  title: string,
-  workspaces: readonly WorkspaceRecord[],
-  workspaceId: string,
-): WorkspaceTitleProblem | null {
-  const trimmed = title.trim()
-  if (!trimmed) return 'blank'
-  const taken = workspaces.some((workspace) => workspace.workspaceId !== workspaceId && workspace.title === trimmed)
-  return taken ? 'duplicate' : null
+/** DSH identifies workspaces by ID; titles may repeat. */
+export function workspaceTitleProblem(title: string): 'blank' | null {
+  return title.trim() ? null : 'blank'
 }
 
 /**

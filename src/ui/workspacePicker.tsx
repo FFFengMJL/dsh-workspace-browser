@@ -40,6 +40,7 @@ import {
   directoryFailureMessage,
   normalizeDirectoryListing,
   useSource,
+  workspaceCatalog,
   workspaceFailureMessage,
   type DirectoryListingInfo,
   type PluginRuntime,
@@ -71,6 +72,7 @@ export interface WorkspacePickerServices {
   readonly createWorkspace: (path: string) => Promise<WorkspaceRecord>
   /** Open the desktop shell's or the Host's directory chooser; null means cancelled. */
   readonly pickDirectory: () => Promise<string | null>
+  readonly createDirectory?: (parent: string, name: string) => Promise<string>
   /** List one Host directory level for the manual add dialog. */
   readonly listDirectory: (path: string | undefined, signal: AbortSignal) => Promise<DirectoryListingInfo>
 }
@@ -103,6 +105,7 @@ export function EnhancedWorkspacePicker({
   createWorkspace,
   pickDirectory,
   listDirectory,
+  createDirectory,
 }: EnhancedWorkspacePickerProps): React.JSX.Element {
   const snapshot = useSource(workspaces)
   const items = snapshot.items ?? EMPTY_WORKSPACES
@@ -446,19 +449,19 @@ export function EnhancedWorkspacePicker({
             id={`${listboxId}-option-${index}`}
             className="wb-picker-option"
             role="option"
-            aria-label={`${entry.name}${workspace.path !== '' ? `，${workspace.path}` : ''}${isCurrent ? '，当前工作区' : ''}`}
+            aria-label={`${entry.name}${workspace.path !== '' ? `，${workspace.directories?.join('，') ?? workspace.path}` : ''}${isCurrent ? '，当前工作区' : ''}`}
             aria-selected={index === activeIndex}
             data-active={index === activeIndex ? 'true' : undefined}
             data-current={isCurrent ? 'true' : undefined}
             data-has-path={workspace.path !== '' ? 'true' : undefined}
-            title={workspace.path}
+            title={workspace.directories?.join('\n') ?? workspace.path}
             onMouseEnter={() => setActiveIndex(index)}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => pick(workspace.workspaceId)}
           >
             <span className="wb-picker-option-icon"><FolderIcon size={14} /></span>
             <span className="wb-picker-option-title">{entry.name}</span>
-            {workspace.path !== '' && <span className="wb-picker-option-path">{workspace.path}</span>}
+            {workspace.path !== '' && <span className="wb-picker-option-path">{workspace.directories?.join(' · ') ?? workspace.path}</span>}
             {isCurrent && <span className="wb-picker-option-check" aria-hidden="true">✓</span>}
           </li>
         })}
@@ -479,6 +482,7 @@ export function EnhancedWorkspacePicker({
         browseRequest={addBrowseRequest}
         onPickDirectory={chooseDirectory}
         onListDirectory={listDirectory}
+        onCreateDirectory={createDirectory}
         onSubmit={submitAdd}
         onClose={closeAdd}
       />
@@ -564,7 +568,7 @@ export function installWorkspacePicker(runtime: PluginRuntime): void {
     writePreferences: updateBrowserPreferences,
     component: (props: WorkspacePickerOwnerProps) => <EnhancedWorkspacePicker
       {...props}
-      workspaces={runtime.workspaces.list}
+      workspaces={workspaceCatalog(runtime.workspaces)}
       createWorkspace={async (path) => {
         try {
           const created = await runtime.workspaces.create({ path })
@@ -584,6 +588,7 @@ export function installWorkspacePicker(runtime: PluginRuntime): void {
         }
       }}
       pickDirectory={pickDirectory}
+      createDirectory={runtime.uiWorkspace.createDirectory?.bind(runtime.uiWorkspace)}
       listDirectory={async (path, signal) => {
         try {
           return normalizeDirectoryListing(await runtime.uiWorkspace.listDirectory(path, signal))

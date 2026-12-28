@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest'
 import semver from 'semver'
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 describe('DSH prerelease-aware loading range', () => {
-  for (const version of ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0']) {
+  for (const version of ['0.4.0-rc.1', '0.4.0-rc.2', '0.4.0']) {
     it(`allows ${version}`, () => expect(semver.satisfies(version, manifest.engines.dsh, { includePrerelease: true })).toBe(true))
   }
-  for (const version of ['0.2.2-rc.3', '0.2.3', '0.3.0-alpha.1', '0.3.0-rc.0', '0.3.1-0', '0.3.1']) {
+  for (const version of ['0.3.0-rc.1', '0.2.3', '0.4.0-alpha.1', '0.4.0-rc.0', '0.4.1-0', '0.4.1']) {
     it(`rejects ${version}`, () => expect(semver.satisfies(version, manifest.engines.dsh, { includePrerelease: true })).toBe(false))
   }
 })
