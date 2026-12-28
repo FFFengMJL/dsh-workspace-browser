@@ -638,6 +638,38 @@ export const styles: string = `
 .wb-field input { width: 100%; }
 
 /* ---- Add-workspace browse -------------------------------------------- */
+.wb-modal:has(> .wb-add-body) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-height: calc(100dvh - 40px);
+  padding: clamp(12px, 2.4vh, 22px);
+  overflow-wrap: anywhere;
+}
+.wb-add-body, .wb-browse { display: flex; flex-direction: column; min-width: 0; }
+.wb-add-body {
+  /* Keep the 2px outline + 2px offset inside the scrollport without moving the fields. */
+  margin-inline: -5px;
+  padding-inline: 5px;
+  scroll-padding-block: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.wb-add-body > .wb-field input { box-sizing: border-box; min-width: 0; }
+.wb-add-body > .wb-hint { margin-top: 8px; }
+.wb-browse { min-height: 0; }
+@media (max-height: 680px), (max-width: 480px) {
+  .wb-browse { min-height: min-content; }
+  .wb-browse .wb-browse-list { max-height: 100px; }
+}
+.wb-add-body > :not(.wb-browse), .wb-browse > :not(.wb-browse-list) { flex: none; }
+.wb-add-body > .wb-field { margin-top: 6px; }
+.wb-add-body ~ .wb-modal-footer { margin-top: 12px; }
+.wb-add-body ~ .wb-error { max-height: 18dvh; overflow: auto; flex: none; }
+.wb-folder-create { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+.wb-folder-create .wb-field { margin: 0; min-width: 0; gap: 4px; }
+.wb-folder-create input, .wb-folder-create button { box-sizing: border-box; min-width: 0; height: 38px; }
+.wb-folder-create + .wb-hint { margin: 4px 0 8px; }
+.wb-browse-list { min-height: 36px; overscroll-behavior: contain; }
 .wb-browse-head {
   display: flex;
   align-items: center;

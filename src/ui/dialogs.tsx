@@ -336,68 +336,70 @@ export function AddWorkspaceDialog({
       <button className="wb-primary" type="button" disabled={!canSubmit} onClick={submit}>{submitting ? '正在添加…' : '添加工作区'}</button>
     </>}
   >
-    <label className="wb-field">主机目录路径
-      <input
-        disabled={busy}
-        value={path}
-        onChange={(event) => setPath(event.target.value)}
-        onKeyDown={(event) => { if (event.key === 'Enter') submit() }}
-        placeholder="/srv/projects/demo"
-        spellCheck={false}
-        autoComplete="off"
-      />
-    </label>
-    <p className="wb-hint">DSH 会规范化路径、检查目录是否存在，并在重复添加时复用已有工作区。</p>
-
-    <div className="wb-browse-head">
-      <button type="button" className="wb-secondary-inline" disabled={busy || listingBusy} onClick={() => void load(trimmed || undefined)}>
-        {listingBusy ? '正在读取…' : '浏览主机目录'}
-      </button>
-      {listing && !listingBusy && <span className="wb-browse-path" title={listing.path}>{listing.path}</span>}
-    </div>
-
-    {listingError && <p className="wb-error" role="alert">{listingError}</p>}
-
-    {listing && !listingBusy && <section className="wb-browse" aria-label="主机目录浏览">
-      {onCreateDirectory && path === listing.path && <div className="wb-browse-head">
-        <label className="wb-field">新文件夹名称
-          <input value={folder} disabled={busy} onChange={event => setFolder(event.target.value)} />
-        </label>
-        <button className="wb-secondary-inline" type="button" disabled={busy || !validName} onClick={() => void createFolder()}>
-          {creating ? '正在创建…' : '新建文件夹'}
-        </button>
-      </div>}
-      {onCreateDirectory && path === listing.path && <p className="wb-hint">将在上述主机目录中创建，取消添加工作区不会删除文件夹。</p>}
-      {listing.crumbs.length > 0 && <div className="wb-browse-crumbs">
-        {listing.crumbs.map((crumb) => <button
-          key={crumb.path}
-          type="button"
-          className="wb-browse-crumb"
+    <div className="wb-add-body">
+      <label className="wb-field">主机目录路径
+        <input
           disabled={busy}
-          title={crumb.path}
-          onClick={() => void load(crumb.path)}
-        >{crumb.name}</button>)}
-      </div>}
-      {listing.entries.length === 0
-        ? <p className="wb-hint">此目录没有可进入的子目录。</p>
-        : <ul className="wb-browse-list">
-          {listing.entries.map((entry) => <li key={entry.path}>
-            <button type="button" className="wb-browse-entry" disabled={busy} title={entry.path} onClick={() => void load(entry.path)}>
-              <FolderIcon /><span>{entry.name}</span>
-              {entry.hidden === true && <span className="wb-browse-hidden">隐藏目录</span>}
-            </button>
-          </li>)}
-        </ul>}
-      {listing.truncated && <p className="wb-hint">目录条目过多，Host 只返回了其中一部分。</p>}
-      <button
-        type="button"
-        className="wb-browse-pick"
-        disabled={busy}
-        onClick={() => onSubmit(listing.path)}
-      >
-        <FolderIcon size={14} />使用此目录（{listing.path}）
-      </button>
-    </section>}
+          value={path}
+          onChange={(event) => setPath(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') submit() }}
+          placeholder="/srv/projects/demo"
+          spellCheck={false}
+          autoComplete="off"
+        />
+      </label>
+      <p className="wb-hint">DSH 会规范化路径、检查目录是否存在，并在重复添加时复用已有工作区。</p>
+
+      <div className="wb-browse-head">
+        <button type="button" className="wb-secondary-inline" disabled={busy || listingBusy} onClick={() => void load(trimmed || undefined)}>
+          {listingBusy ? '正在读取…' : '浏览主机目录'}
+        </button>
+        {listing && !listingBusy && <span className="wb-browse-path" title={listing.path}>{listing.path}</span>}
+      </div>
+
+      {listingError && <p className="wb-error" role="alert">{listingError}</p>}
+
+      {listing && !listingBusy && <section className="wb-browse" aria-label="主机目录浏览">
+        {onCreateDirectory && path === listing.path && <div className="wb-folder-create">
+          <label className="wb-field">新文件夹名称
+            <input value={folder} disabled={busy} onChange={event => setFolder(event.target.value)} />
+          </label>
+          <button className="wb-secondary-inline" type="button" disabled={busy || !validName} onClick={() => void createFolder()}>
+            {creating ? '正在创建…' : '新建文件夹'}
+          </button>
+        </div>}
+        {onCreateDirectory && path === listing.path && <p className="wb-hint">将在上述主机目录中创建，取消添加工作区不会删除文件夹。</p>}
+        {listing.crumbs.length > 0 && <div className="wb-browse-crumbs">
+          {listing.crumbs.map((crumb) => <button
+            key={crumb.path}
+            type="button"
+            className="wb-browse-crumb"
+            disabled={busy}
+            title={crumb.path}
+            onClick={() => void load(crumb.path)}
+          >{crumb.name}</button>)}
+        </div>}
+        {listing.entries.length === 0
+          ? <p className="wb-hint">此目录没有可进入的子目录。</p>
+          : <ul className="wb-browse-list">
+            {listing.entries.map((entry) => <li key={entry.path}>
+              <button type="button" className="wb-browse-entry" disabled={busy} title={entry.path} onClick={() => void load(entry.path)}>
+                <FolderIcon /><span>{entry.name}</span>
+                {entry.hidden === true && <span className="wb-browse-hidden">隐藏目录</span>}
+              </button>
+            </li>)}
+          </ul>}
+        {listing.truncated && <p className="wb-hint">目录条目过多，Host 只返回了其中一部分。</p>}
+        <button
+          type="button"
+          className="wb-browse-pick"
+          disabled={busy}
+          onClick={() => onSubmit(listing.path)}
+        >
+          <FolderIcon size={14} />使用此目录（{listing.path}）
+        </button>
+      </section>}
+    </div>
 
     {error && <p className="wb-error" role="alert">{error}</p>}
   </Dialog>

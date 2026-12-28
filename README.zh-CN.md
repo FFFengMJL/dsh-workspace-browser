@@ -38,7 +38,7 @@
 ### 从 Release 压缩包安装（推荐）
 
 1. 打开一个**已发布**的 Release，复制其 `.tgz` 附件地址，例如
-   `https://github.com/FFFengMJL/dsh-workspace-browser/releases/download/v0.9.0/dsh-workspace-browser-0.9.0.tgz`。
+   `https://github.com/FFFengMJL/dsh-workspace-browser/releases/download/v0.9.1/dsh-workspace-browser-0.9.1.tgz`。
    草稿状态的 Release 不提供可下载附件，发布后该地址才会生效。
 2. 安装到运行 Web 界面的 profile：
 
@@ -58,8 +58,8 @@ DSH 支持用 npm 包名、git 地址或压缩包地址安装插件。本项目�
 ```sh
 curl -fLO <压缩包地址>
 curl -fLO <压缩包地址>.sha256
-sha256sum -c dsh-workspace-browser-0.9.0.tgz.sha256
-dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.9.0.tgz"
+sha256sum -c dsh-workspace-browser-0.9.1.tgz.sha256
+dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.9.1.tgz"
 ```
 
 ### 从本地源码安装（开发用）
@@ -70,13 +70,13 @@ dsh plugin --profile web add "$PWD/dsh-workspace-browser-0.9.0.tgz"
 
 ### 兼容性
 
-DSH 0.3.0-rc.1 用户请继续使用 [v0.8.1](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.8.1)。新版发布前请从源码构建。
+DSH 0.3.0-rc.1 用户请继续使用 [v0.8.1](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.8.1)。
 
 右键点击工作区卡片标题，或在详情页点击「工作区操作」，可打开 DSH 原生菜单。可用操作由宿主权限决定，包括编辑工作区名称和目录、归档全部会话、删除工作区。**整区归档不受当前筛选限制**，有运行中的任务时由宿主拒绝，不会自动停止任务。
 
 工作区可以同名或共用主目录。详情页列出默认环境的主目录和附加目录，并标注宿主报告的不可用目录。总览、快速切换和增强选择器均可搜索附加路径；按父目录分组和复制路径仍使用主目录。
 
-0.9.0 针对 DSH `0.4.0-rc.1` 构建，允许加载范围为 `>=0.4.0-rc.1 <0.4.1-0`。插件使用宿主提供的 React 19 和独立的 `uiSession.sessionStatus` 服务。DSH `>=0.2.1-rc.5 <0.2.3-0` 用户请使用 [v0.4.3](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.4.3)。允许加载不代表已测试未来版本，自动检查也不等于真实 GUI 验证。`./client` 导出需要 DSH 模块加载器。
+0.9.1 针对 DSH `0.4.0-rc.1` 构建，允许加载范围为 `>=0.4.0-rc.1 <0.4.1-0`。插件使用宿主提供的 React 19 和独立的 `uiSession.sessionStatus` 服务。DSH `>=0.2.1-rc.5 <0.2.3-0` 用户请使用 [v0.4.3](https://github.com/FFFengMJL/dsh-workspace-browser/releases/tag/v0.4.3)。允许加载不代表已测试未来版本，自动检查也不等于真实 GUI 验证。`./client` 导出需要 DSH 模块加载器。
 
 客户端包内置 `pinyin-pro` 3.29.5（MIT）用于全拼与首字母索引；其版权与许可文本见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

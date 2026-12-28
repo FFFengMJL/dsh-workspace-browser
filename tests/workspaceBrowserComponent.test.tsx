@@ -149,7 +149,11 @@ describe('panel add workspace flow', () => {
     // listing, so the user does not have to click "browse" after the error.
     expect(await screen.findByRole('button', { name: /projects/ })).toBeTruthy()
     expect(listDirectory).toHaveBeenCalledWith(undefined, expect.any(AbortSignal))
-    expect(screen.getByText(/系统目录选择器不可用/)).toBeTruthy()
+    // A long directory list must not scroll the refusal or footer out of view.
+    const dialog = screen.getByRole('dialog', { name: '添加工作区' })
+    expect(screen.getByText(/系统目录选择器不可用/).parentElement).toBe(dialog)
+    expect(screen.getByRole('button', { name: '取消' }).closest('footer')?.parentElement).toBe(dialog)
+    expect(screen.getByRole('button', { name: /projects/ }).closest('.wb-add-body')).toBeTruthy()
     expect(screen.getByText(/directory picker failed: unavailable/)).toBeTruthy()
   })
 
